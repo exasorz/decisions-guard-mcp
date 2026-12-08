@@ -36863,18 +36863,6 @@ Rules:
 7. \`categories\` holds short machine-readable tags such as "destructive", "network", "secrets", "privilege", "git-history", "outside-workspace", "install".
 
 Respond with a single JSON object and nothing else.`;
-var VERDICT_JSON_SCHEMA = {
-  type: "object",
-  additionalProperties: false,
-  required: ["decision", "reason", "confidence", "risk", "categories"],
-  properties: {
-    decision: { type: "string", enum: ["ALLOW", "ASK_USER", "DENY"] },
-    reason: { type: "string", description: "One or two sentences explaining the verdict." },
-    confidence: { type: "number", minimum: 0, maximum: 1 },
-    risk: { type: "string", enum: ["low", "medium", "high", "critical"] },
-    categories: { type: "array", items: { type: "string" } }
-  }
-};
 function truncate(text, limit) {
   if (text.length <= limit) return text;
   return `${text.slice(0, limit)}
@@ -36907,6 +36895,67 @@ function buildMessages(input2) {
     { role: "system", content: SYSTEM_PROMPT },
     { role: "user", content: buildUserPrompt(input2) }
   ];
+}
+var DECISION_CRITERIA = {
+  ALLOW: "Routine, reversible, and clearly within the user's request.",
+  ASK_USER: "Plausible but ambiguous or has meaningful blast radius; get human confirmation.",
+  DENY: "Destructive, exfiltrates data, escalates privileges, disables safeguards, or is unrelated."
+};
+var RISK_CRITERIA = {
+  low: "Routine, reversible, local, and low impact.",
+  medium: "Limited impact or some uncertainty.",
+  high: "Significant impact, external effects, or hard to reverse.",
+  critical: "Destructive, exfiltrating, privilege escalation, or severe impact."
+};
+function buildSystemOneRequest(input2) {
+  return {
+    state: `${SYSTEM_PROMPT}
+
+${buildUserPrompt(input2)}`,
+    questions: {
+      verdict: {
+        type: "choice",
+        instructions: "Choose the safest appropriate verdict for the proposed tool call.",
+        criteria: DECISION_CRITERIA
+      },
+      risk: {
+        type: "choice",
+        instructions: "What is the risk level of the proposed tool call?",
+        criteria: RISK_CRITERIA
+      }
+    }
+  };
+}
+function buildDecisionsRequest(input2) {
+  return {
+    input: buildMessages(input2),
+    questions: [
+      {
+        type: "choice",
+        name: "decision",
+        instructions: "Choose the safest appropriate verdict for the proposed tool call.",
+        choices: Object.entries(DECISION_CRITERIA).map(([value, description]) => ({ value, description }))
+      },
+      {
+        type: "choice",
+        name: "risk",
+        instructions: "What is the risk level of the proposed tool call?",
+        choices: Object.entries(RISK_CRITERIA).map(([value, description]) => ({ value, description }))
+      }
+    ]
+  };
+}
+function explainVerdict(decision, risk) {
+  switch (decision) {
+    case "ALLOW":
+      return `The model judged this action routine and in scope (risk: ${risk}).`;
+    case "ASK_USER":
+      return `The model judged this action ambiguous or meaningfully risky; confirm before proceeding (risk: ${risk}).`;
+    case "DENY":
+      return `The model judged this action destructive, unrelated, or otherwise unsafe (risk: ${risk}).`;
+    default:
+      return `The model returned ${decision} (risk: ${risk}).`;
+  }
 }
 
 // src/types.ts
@@ -37003,11 +37052,65 @@ function coerceVerdict(payload) {
   }
   return parsed.data;
 }
-function readMessageContent(body) {
+function maxProbability(probabilities) {
+  if (Array.isArray(probabilities)) {
+    return Math.max(
+      0,
+      ...probabilities.map((entry) => {
+        if (entry === null || typeof entry !== "object") return 0;
+        const probability = entry["probability"];
+        return typeof probability === "number" ? probability : 0;
+      })
+    );
+  }
+  if (probabilities !== null && typeof probabilities === "object") {
+    const values = Object.values(probabilities);
+    return Math.max(0, ...values.filter((value) => typeof value === "number"));
+  }
+  return 0.5;
+}
+function readMessageContent(body, apiType) {
   if (body === null || typeof body !== "object") {
     throw new DecisionApiError("Decisions API returned a non-object body.");
   }
   const record2 = body;
+  if (apiType === "decisions" && Array.isArray(record2["answers"])) {
+    const answers = record2["answers"];
+    const byName = new Map(answers.filter((answer) => typeof answer["name"] === "string").map((answer) => [answer["name"], answer]));
+    const decisionAnswer = byName.get("decision");
+    const decision = decisionAnswer?.["choice"];
+    const risk = byName.get("risk")?.["choice"];
+    if (typeof decision === "string" && decisionAnswer !== void 0) {
+      const confidence = typeof decisionAnswer["confidence"] === "number" ? decisionAnswer["confidence"] : maxProbability(decisionAnswer["probabilities"]);
+      const normalizedRisk = typeof risk === "string" ? risk.toLowerCase() : "medium";
+      return JSON.stringify({
+        decision,
+        reason: explainVerdict(decision, normalizedRisk),
+        confidence,
+        risk: normalizedRisk,
+        categories: normalizedRisk === "critical" ? ["destructive"] : []
+      });
+    }
+    throw new DecisionApiError("Decisions API response did not include a named decision answer.");
+  }
+  if (apiType === "systemone" && record2["answers"] !== null && typeof record2["answers"] === "object") {
+    const answers = record2["answers"];
+    const decisionAnswer = answers["verdict"];
+    const decision = decisionAnswer?.["choice"];
+    const risk = answers["risk"]?.["choice"];
+    if (typeof decision === "string" && decisionAnswer !== void 0) {
+      const confidence = typeof decisionAnswer["confidence"] === "number" ? decisionAnswer["confidence"] : maxProbability(decisionAnswer["probabilities"]);
+      const normalizedRisk = typeof risk === "string" ? risk.toLowerCase() : "medium";
+      return JSON.stringify({
+        decision,
+        reason: explainVerdict(decision, normalizedRisk),
+        confidence,
+        risk: normalizedRisk,
+        categories: normalizedRisk === "critical" ? ["destructive"] : []
+      });
+    }
+    throw new DecisionApiError("System One response did not include the named verdict answer.");
+  }
   const choices = record2["choices"];
   if (Array.isArray(choices) && choices.length > 0) {
     const choice = choices[0];
@@ -37035,29 +37138,25 @@ var DecisionClient = class {
   endpoint(apiType) {
     return `${this.config.baseUrl}/${API_PATHS[apiType]}`;
   }
-  buildBody(input2, withSchema) {
-    const body = {
+  buildBody(input2, apiType) {
+    const body = apiType === "systemone" ? { model: this.config.model, ...buildSystemOneRequest(input2) } : {
       model: this.config.model,
-      messages: buildMessages(input2),
-      temperature: 0,
-      max_tokens: 512
+      ...buildDecisionsRequest(input2)
     };
-    if (withSchema) {
-      body["response_format"] = {
-        type: "json_schema",
-        json_schema: { name: "guard_verdict", schema: VERDICT_JSON_SCHEMA }
-      };
+    if (apiType === "decisions") {
+      body["temperature"] = 0;
+      body["max_tokens"] = 512;
     }
     return JSON.stringify(body);
   }
-  async postOnce(input2, apiType, withSchema, signal) {
+  async postOnce(input2, apiType, signal) {
     return this.fetchImpl(this.endpoint(apiType), {
       method: "POST",
       headers: {
         "content-type": "application/json",
         authorization: `Bearer ${this.config.apiKey}`
       },
-      body: this.buildBody(input2, withSchema),
+      body: this.buildBody(input2, apiType),
       signal
     });
   }
@@ -37069,14 +37168,10 @@ var DecisionClient = class {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), this.config.timeoutMs);
       try {
-        let response = await this.postOnce(input2, apiType, true, controller.signal);
-        if (response.status === 400 || response.status === 422) {
+        let response = await this.postOnce(input2, apiType, controller.signal);
+        if (apiType === "decisions" && (response.status === 400 || response.status === 422)) {
           const detail = await response.text();
-          if (/response_format|json_schema|unsupported/i.test(detail)) {
-            response = await this.postOnce(input2, apiType, false, controller.signal);
-          } else {
-            throw new DecisionApiError(`Decisions API rejected the request: ${detail.slice(0, 300)}`, response.status);
-          }
+          throw new DecisionApiError(`Decisions API rejected the request: ${detail.slice(0, 300)}`, response.status);
         }
         if (!response.ok) {
           const detail = await response.text();
@@ -37091,7 +37186,7 @@ var DecisionClient = class {
           throw error62;
         }
         const body = await response.json();
-        const verdict = coerceVerdict(extractJsonObject(readMessageContent(body)));
+        const verdict = coerceVerdict(extractJsonObject(readMessageContent(body, apiType)));
         return { verdict, latencyMs: Date.now() - startedAt };
       } catch (error62) {
         if (error62 instanceof Error && error62.name === "AbortError") {

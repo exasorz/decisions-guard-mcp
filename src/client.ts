@@ -1,5 +1,11 @@
 import { API_PATHS, type Config, type DecisionApiType } from "./config.js";
-import { buildMessages, VERDICT_JSON_SCHEMA, type PromptInput } from "./prompt.js";
+import {
+  buildDecisionsRequest,
+  buildMessages,
+  buildSystemOneRequest,
+  explainVerdict,
+  type PromptInput,
+} from "./prompt.js";
 import { verdictSchema, type Verdict } from "./types.js";
 
 export interface DecisionRequest {
@@ -80,11 +86,74 @@ function coerceVerdict(payload: unknown): Verdict {
   return parsed.data;
 }
 
-function readMessageContent(body: unknown): string {
+function maxProbability(probabilities: unknown): number {
+  if (Array.isArray(probabilities)) {
+    return Math.max(
+      0,
+      ...probabilities.map((entry) => {
+        if (entry === null || typeof entry !== "object") return 0;
+        const probability = (entry as Record<string, unknown>)["probability"];
+        return typeof probability === "number" ? probability : 0;
+      }),
+    );
+  }
+  if (probabilities !== null && typeof probabilities === "object") {
+    const values = Object.values(probabilities as Record<string, unknown>);
+    return Math.max(0, ...values.filter((value): value is number => typeof value === "number"));
+  }
+  return 0.5;
+}
+
+function readMessageContent(body: unknown, apiType: DecisionApiType): string {
   if (body === null || typeof body !== "object") {
     throw new DecisionApiError("Decisions API returned a non-object body.");
   }
   const record = body as Record<string, unknown>;
+
+  if (apiType === "decisions" && Array.isArray(record["answers"])) {
+    const answers = record["answers"] as Array<Record<string, unknown>>;
+    const byName = new Map(answers.filter((answer) => typeof answer["name"] === "string").map((answer) => [answer["name"], answer]));
+    const decisionAnswer = byName.get("decision");
+    const decision = decisionAnswer?.["choice"];
+    const risk = byName.get("risk")?.["choice"];
+    if (typeof decision === "string" && decisionAnswer !== undefined) {
+      const confidence =
+        typeof decisionAnswer["confidence"] === "number"
+          ? decisionAnswer["confidence"]
+          : maxProbability(decisionAnswer["probabilities"]);
+      const normalizedRisk = typeof risk === "string" ? risk.toLowerCase() : "medium";
+      return JSON.stringify({
+        decision,
+        reason: explainVerdict(decision, normalizedRisk),
+        confidence,
+        risk: normalizedRisk,
+        categories: normalizedRisk === "critical" ? ["destructive"] : [],
+      });
+    }
+    throw new DecisionApiError("Decisions API response did not include a named decision answer.");
+  }
+
+  if (apiType === "systemone" && record["answers"] !== null && typeof record["answers"] === "object") {
+    const answers = record["answers"] as Record<string, Record<string, unknown>>;
+    const decisionAnswer = answers["verdict"];
+    const decision = decisionAnswer?.["choice"];
+    const risk = answers["risk"]?.["choice"];
+    if (typeof decision === "string" && decisionAnswer !== undefined) {
+      const confidence =
+        typeof decisionAnswer["confidence"] === "number"
+          ? decisionAnswer["confidence"]
+          : maxProbability(decisionAnswer["probabilities"]);
+      const normalizedRisk = typeof risk === "string" ? risk.toLowerCase() : "medium";
+      return JSON.stringify({
+        decision,
+        reason: explainVerdict(decision, normalizedRisk),
+        confidence,
+        risk: normalizedRisk,
+        categories: normalizedRisk === "critical" ? ["destructive"] : [],
+      });
+    }
+    throw new DecisionApiError("System One response did not include the named verdict answer.");
+  }
 
   const choices = record["choices"];
   if (Array.isArray(choices) && choices.length > 0) {
@@ -120,18 +189,17 @@ export class DecisionClient {
     return `${this.config.baseUrl}/${API_PATHS[apiType]}`;
   }
 
-  private buildBody(input: PromptInput, withSchema: boolean): string {
-    const body: Record<string, unknown> = {
-      model: this.config.model,
-      messages: buildMessages(input),
-      temperature: 0,
-      max_tokens: 512,
-    };
-    if (withSchema) {
-      body["response_format"] = {
-        type: "json_schema",
-        json_schema: { name: "guard_verdict", schema: VERDICT_JSON_SCHEMA },
-      };
+  private buildBody(input: PromptInput, apiType: DecisionApiType): string {
+    const body: Record<string, unknown> =
+      apiType === "systemone"
+        ? { model: this.config.model, ...buildSystemOneRequest(input) }
+        : {
+            model: this.config.model,
+            ...buildDecisionsRequest(input),
+          };
+    if (apiType === "decisions") {
+      body["temperature"] = 0;
+      body["max_tokens"] = 512;
     }
     return JSON.stringify(body);
   }
@@ -139,7 +207,6 @@ export class DecisionClient {
   private async postOnce(
     input: PromptInput,
     apiType: DecisionApiType,
-    withSchema: boolean,
     signal: AbortSignal,
   ): Promise<Response> {
     return this.fetchImpl(this.endpoint(apiType), {
@@ -148,7 +215,7 @@ export class DecisionClient {
         "content-type": "application/json",
         authorization: `Bearer ${this.config.apiKey}`,
       },
-      body: this.buildBody(input, withSchema),
+      body: this.buildBody(input, apiType),
       signal,
     });
   }
@@ -166,16 +233,12 @@ export class DecisionClient {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), this.config.timeoutMs);
       try {
-        let response = await this.postOnce(input, apiType, true, controller.signal);
+        let response = await this.postOnce(input, apiType, controller.signal);
 
         // Gateways that do not implement json_schema reject the request outright.
-        if (response.status === 400 || response.status === 422) {
+        if (apiType === "decisions" && (response.status === 400 || response.status === 422)) {
           const detail = await response.text();
-          if (/response_format|json_schema|unsupported/i.test(detail)) {
-            response = await this.postOnce(input, apiType, false, controller.signal);
-          } else {
-            throw new DecisionApiError(`Decisions API rejected the request: ${detail.slice(0, 300)}`, response.status);
-          }
+          throw new DecisionApiError(`Decisions API rejected the request: ${detail.slice(0, 300)}`, response.status);
         }
 
         if (!response.ok) {
@@ -192,7 +255,7 @@ export class DecisionClient {
         }
 
         const body: unknown = await response.json();
-        const verdict = coerceVerdict(extractJsonObject(readMessageContent(body)));
+        const verdict = coerceVerdict(extractJsonObject(readMessageContent(body, apiType)));
         return { verdict, latencyMs: Date.now() - startedAt };
       } catch (error) {
         // A timeout is not retried: the caller (MCP tool or hook) has its own deadline.

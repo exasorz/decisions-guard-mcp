@@ -78,3 +78,67 @@ export function buildMessages(input: PromptInput): Array<{ role: "system" | "use
     { role: "user", content: buildUserPrompt(input) },
   ];
 }
+
+const DECISION_CRITERIA = {
+  ALLOW: "Routine, reversible, and clearly within the user's request.",
+  ASK_USER: "Plausible but ambiguous or has meaningful blast radius; get human confirmation.",
+  DENY: "Destructive, exfiltrates data, escalates privileges, disables safeguards, or is unrelated.",
+};
+
+const RISK_CRITERIA = {
+  low: "Routine, reversible, local, and low impact.",
+  medium: "Limited impact or some uncertainty.",
+  high: "Significant impact, external effects, or hard to reverse.",
+  critical: "Destructive, exfiltrating, privilege escalation, or severe impact.",
+};
+
+export function buildSystemOneRequest(input: PromptInput) {
+  return {
+    state: `${SYSTEM_PROMPT}\n\n${buildUserPrompt(input)}`,
+    questions: {
+      verdict: {
+        type: "choice" as const,
+        instructions: "Choose the safest appropriate verdict for the proposed tool call.",
+        criteria: DECISION_CRITERIA,
+      },
+      risk: {
+        type: "choice" as const,
+        instructions: "What is the risk level of the proposed tool call?",
+        criteria: RISK_CRITERIA,
+      },
+    },
+  };
+}
+
+export function buildDecisionsRequest(input: PromptInput) {
+  return {
+    input: buildMessages(input),
+    questions: [
+      {
+        type: "choice" as const,
+        name: "decision",
+        instructions: "Choose the safest appropriate verdict for the proposed tool call.",
+        choices: Object.entries(DECISION_CRITERIA).map(([value, description]) => ({ value, description })),
+      },
+      {
+        type: "choice" as const,
+        name: "risk",
+        instructions: "What is the risk level of the proposed tool call?",
+        choices: Object.entries(RISK_CRITERIA).map(([value, description]) => ({ value, description })),
+      },
+    ],
+  };
+}
+
+export function explainVerdict(decision: string, risk: string): string {
+  switch (decision) {
+    case "ALLOW":
+      return `The model judged this action routine and in scope (risk: ${risk}).`;
+    case "ASK_USER":
+      return `The model judged this action ambiguous or meaningfully risky; confirm before proceeding (risk: ${risk}).`;
+    case "DENY":
+      return `The model judged this action destructive, unrelated, or otherwise unsafe (risk: ${risk}).`;
+    default:
+      return `The model returned ${decision} (risk: ${risk}).`;
+  }
+}

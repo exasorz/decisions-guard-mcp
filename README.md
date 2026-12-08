@@ -180,16 +180,18 @@ DECISION_API_TYPE=systemone
 | --------- | ---------------------------------------------------------------------- |
 | エンドポイント | `POST {DECISION_BASE_URL}/systemone`、`POST {DECISION_BASE_URL}/decisions` |
 | ヘッダ     | `Authorization: Bearer {DECISION_API_KEY}`、`Content-Type: application/json` |
-| ボディ     | OpenAI 互換 `{ model, messages, temperature: 0, max_tokens, response_format }` |
-| 期待レスポンス | `choices[0].message.content` に判定 JSON（`tool_calls` 形式や直下 `decision` キーも許容） |
-| 判定 JSON | `decision` / `reason` / `confidence` / `risk` / `categories`             |
+| ボディ     | `/systemone`: `{ model, state, questions }`。`/decisions`: `{ model, input, questions }`（LiteLLM の OpenAI decisions 形式） |
+| 期待レスポンス | `/systemone`: 名前付き `answers` オブジェクト。`/decisions`: 名前付き `answers` 配列。両形式を verdict に変換 |
+| 判定 JSON | `decision` / `reason` / `confidence` / `risk` / `categories`（API 応答から内部形式へ変換） |
 
 `model` には `DECISION_MODEL` の値がそのまま入ります。どちらのエンドポイントを既定で使うかは
-`DECISION_API_TYPE` で選びます（`systemone` → `/systemone`、`decisions` → `/decisions`）。
+`DECISION_API_TYPE` で選びます（`systemone` → `/systemone`、`decisions` → `/decisions`）。`/systemone` では System One の `state` / `questions` 形式、
+`/decisions` では LiteLLM Decisions API の `input` / `questions` 形式をそれぞれ送信します。
 旧値の `system-one` / `decision` も受け付けますが、それぞれ `systemone` / `decisions` に正規化されます。
 
-`response_format` に `json_schema` を指定しますが、ゲートウェイが 400/422 で拒否した場合は
-自動的に外して再送します。応答がコードフェンスや前置きを含む場合も、最初の JSON オブジェクトを抽出します。
+`/decisions` では LiteLLM Decisions API が定義する `input` / `questions` 形式を使用し、chat completion 用の
+`response_format` は送信しません。返された名前付き `answers` を内部の判定形式へ変換します。チャット互換の
+API 応答の場合は、コードフェンスや前置きを含んでいても最初の JSON オブジェクトを抽出します。
 
 ## 環境変数
 

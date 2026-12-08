@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DecisionApiError, DecisionClient, extractJsonObject } from "../src/client.js";
+import { buildDecisionsRequest, buildSystemOneRequest } from "../src/prompt.js";
 import { loadConfig } from "../src/config.js";
 import type { PromptInput } from "../src/prompt.js";
 
@@ -57,21 +58,56 @@ describe("extractJsonObject", () => {
 });
 
 describe("DecisionClient.decide", () => {
-  it("posts to /systemone with a bearer token and returns the verdict", async () => {
-    const fetchMock = vi.fn(async () => chatResponse(allowVerdict));
+  it("posts a LiteLLM System One request and translates named answers", async () => {
+    const fetchMock = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          model: "jev",
+          answers: {
+            verdict: { type: "choice", choice: "ALLOW", confidence: 0.94, probabilities: { ALLOW: 0.94, ASK_USER: 0.04, DENY: 0.02 } },
+            risk: { type: "choice", choice: "low", confidence: 0.9, probabilities: { low: 0.9, medium: 0.07, high: 0.02, critical: 0.01 } },
+          },
+        }),
+      ),
+    );
     const client = new DecisionClient(config(), fetchMock as unknown as typeof fetch);
 
     const response = await client.decide({ input });
 
-    expect(response.verdict.decision).toBe("ALLOW");
-    expect(response.model).toBe("system-one");
+    expect(response.verdict).toMatchObject({ decision: "ALLOW", confidence: 0.94, risk: "low" });
+    expect(response.verdict.reason).toContain("routine and in scope");
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("http://guard.test/v1/systemone");
     expect((init.headers as Record<string, string>)["authorization"]).toBe("Bearer sk-test");
-    const body = JSON.parse(String(init.body)) as Record<string, unknown>;
-    expect(body["model"]).toBe("system-one");
-    expect(body["temperature"]).toBe(0);
-    expect(body["response_format"]).toBeDefined();
+    expect(JSON.parse(String(init.body))).toEqual({ model: "system-one", ...buildSystemOneRequest(input) });
+  });
+
+  it("posts an OpenAI-format decisions request and translates its answers", async () => {
+    const fetchMock = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          model: "gemini-decision",
+          answers: [
+            { type: "choice", name: "decision", choice: "ASK_USER", confidence: 0.81, probabilities: [{ value: "ALLOW", probability: 0.1 }, { value: "ASK_USER", probability: 0.81 }, { value: "DENY", probability: 0.09 }] },
+            { type: "choice", name: "risk", choice: "high", confidence: 0.8, probabilities: [] },
+          ],
+        }),
+      ),
+    );
+    const client = new DecisionClient(config({ DECISION_API_TYPE: "decisions" }), fetchMock as unknown as typeof fetch);
+
+    const response = await client.decide({ input });
+
+    expect(response.verdict).toMatchObject({ decision: "ASK_USER", confidence: 0.81, risk: "high" });
+    expect(response.verdict.reason).toContain("confirm before proceeding");
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("http://guard.test/v1/decisions");
+    expect(JSON.parse(String(init.body))).toEqual({
+      model: "system-one",
+      ...buildDecisionsRequest(input),
+      temperature: 0,
+      max_tokens: 512,
+    });
   });
 
   it("sends DECISION_MODEL as the model name and DECISION_API_TYPE as the endpoint", async () => {
@@ -99,20 +135,27 @@ describe("DecisionClient.decide", () => {
     expect(url).toBe("http://guard.test/v1/decisions");
   });
 
-  it("retries without response_format when the gateway rejects json_schema", async () => {
+  it("sends a LiteLLM decisions request without chat-completion response_format", async () => {
     const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
       const body = JSON.parse(String(init.body)) as Record<string, unknown>;
-      if (body["response_format"] !== undefined) {
-        return new Response("unsupported response_format", { status: 400 });
-      }
-      return chatResponse(allowVerdict);
+      expect(body["input"]).toBeDefined();
+      expect(body["questions"]).toBeDefined();
+      expect(body["response_format"]).toBeUndefined();
+      return new Response(
+        JSON.stringify({
+          answers: [
+            { type: "choice", name: "decision", choice: "ALLOW", confidence: 0.91, probabilities: [] },
+            { type: "choice", name: "risk", choice: "low", confidence: 0.9, probabilities: [] },
+          ],
+        }),
+      );
     });
-    const client = new DecisionClient(config(), fetchMock as unknown as typeof fetch);
+    const client = new DecisionClient(config({ DECISION_API_TYPE: "decisions" }), fetchMock as unknown as typeof fetch);
 
     const response = await client.decide({ input });
 
     expect(response.verdict.decision).toBe("ALLOW");
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("accepts a flat verdict body", async () => {
