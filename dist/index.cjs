@@ -28612,6 +28612,10 @@ var StdioServerTransport = class {
 };
 
 // src/config.ts
+var API_PATHS = {
+  "system-one": "systemone",
+  decision: "decisions"
+};
 var ConfigError = class extends Error {
   constructor(message) {
     super(message);
@@ -37013,7 +37017,7 @@ var DecisionClient = class {
   config;
   fetchImpl;
   endpoint(apiType) {
-    return `${this.config.baseUrl}/${apiType}`;
+    return `${this.config.baseUrl}/${API_PATHS[apiType]}`;
   }
   buildBody(input2, withSchema) {
     const body = {

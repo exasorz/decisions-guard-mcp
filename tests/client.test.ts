@@ -57,7 +57,7 @@ describe("extractJsonObject", () => {
 });
 
 describe("DecisionClient.decide", () => {
-  it("posts to /system-one with a bearer token and returns the verdict", async () => {
+  it("posts to /systemone with a bearer token and returns the verdict", async () => {
     const fetchMock = vi.fn(async () => chatResponse(allowVerdict));
     const client = new DecisionClient(config(), fetchMock as unknown as typeof fetch);
 
@@ -66,7 +66,7 @@ describe("DecisionClient.decide", () => {
     expect(response.verdict.decision).toBe("ALLOW");
     expect(response.model).toBe("system-one");
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe("http://guard.test/v1/system-one");
+    expect(url).toBe("http://guard.test/v1/systemone");
     expect((init.headers as Record<string, string>)["authorization"]).toBe("Bearer sk-test");
     const body = JSON.parse(String(init.body)) as Record<string, unknown>;
     expect(body["model"]).toBe("system-one");
@@ -84,7 +84,7 @@ describe("DecisionClient.decide", () => {
     const response = await client.decide({ input });
 
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe("http://guard.test/v1/decision");
+    expect(url).toBe("http://guard.test/v1/decisions");
     expect((JSON.parse(String(init.body)) as Record<string, unknown>)["model"]).toBe("guard-small");
     expect(response.model).toBe("guard-small");
   });
@@ -96,7 +96,7 @@ describe("DecisionClient.decide", () => {
     await client.decide({ input, apiType: "decision" });
 
     const [url] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe("http://guard.test/v1/decision");
+    expect(url).toBe("http://guard.test/v1/decisions");
   });
 
   it("retries without response_format when the gateway rejects json_schema", async () => {
@@ -132,9 +132,9 @@ describe("DecisionClient.decide", () => {
     expect(response.verdict.risk).toBe("high");
   });
 
-  it("escalates low-confidence verdicts to /decision", async () => {
+  it("escalates low-confidence verdicts to /decisions", async () => {
     const fetchMock = vi.fn(async (url: string) => {
-      if (url.endsWith("/system-one")) {
+      if (url.endsWith("/systemone")) {
         return chatResponse({ ...allowVerdict, confidence: 0.2 });
       }
       return chatResponse({ ...allowVerdict, decision: "ASK_USER", confidence: 0.95 });

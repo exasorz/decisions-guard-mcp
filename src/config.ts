@@ -2,10 +2,16 @@ export type DecisionApiType = "system-one" | "decision";
 export type FailureMode = "ask_user" | "deny" | "allow";
 export type GuardMode = "write_only" | "all";
 
+/** Path appended to DECISION_BASE_URL for each API type. */
+export const API_PATHS: Record<DecisionApiType, string> = {
+  "system-one": "systemone",
+  decision: "decisions",
+};
+
 export interface Config {
   baseUrl: string;
   apiKey: string;
-  /** Which endpoint decides by default: /system-one or /decision. */
+  /** Which endpoint decides by default: /systemone or /decisions. */
   apiType: DecisionApiType;
   /** Model name sent in the request body. */
   model: string;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ConfigError, loadConfig } from "../src/config.js";
+import { API_PATHS, ConfigError, loadConfig } from "../src/config.js";
 
 const base = {
   DECISION_BASE_URL: "http://127.0.0.1:4000/v1",
@@ -69,5 +69,10 @@ describe("loadConfig", () => {
     const config = loadConfig({ ...base, DECISION_TIMEOUT_SECONDS: "2.5", DECISION_CACHE_TTL_SECONDS: "30" });
     expect(config.timeoutMs).toBe(2_500);
     expect(config.cacheTtlMs).toBe(30_000);
+  });
+
+  it("maps each API type to its gateway path", () => {
+    expect(API_PATHS["system-one"]).toBe("systemone");
+    expect(API_PATHS["decision"]).toBe("decisions");
   });
 });

@@ -19,7 +19,7 @@ OpenAI 互換 API 経由で呼び出し、`ALLOW` / `ASK_USER` / `DENY` の 3 �
 
 - Node.js 20 以上
 - OpenAI 互換 API を提供するゲートウェイ（`DECISION_BASE_URL` と `DECISION_API_KEY`）
-- ゲートウェイ側で `/system-one` と `/decision` がルーティングされていること
+- ゲートウェイ側で `/systemone` と `/decisions` がルーティングされていること
 
 ## セットアップ
 
@@ -37,7 +37,7 @@ DECISION_MODEL=jev-latest
 DECISION_API_TYPE=system-one
 ```
 
-`DECISION_MODEL` は判定 API に渡すモデル名です。System One には `typesafe-ai/jev` を指定します。
+`DECISION_MODEL` は判定 API に渡すモデル名です。System One には `jev-latest` を指定します。
 
 `.env` に置くのはこの 4 つだけです。それ以外の設定（`DECISION_ESCALATION`、`GUARD_MODE` など）は
 `.mcp.json` に直書きします。MCP サーバーとフックはどちらも起動時にカレントディレクトリの `.env` を読み込みます
@@ -178,14 +178,14 @@ DECISION_API_TYPE=system-one
 
 | 項目      | 内容                                                                     |
 | --------- | ---------------------------------------------------------------------- |
-| エンドポイント | `POST {DECISION_BASE_URL}/system-one`、`POST {DECISION_BASE_URL}/decision` |
+| エンドポイント | `POST {DECISION_BASE_URL}/systemone`、`POST {DECISION_BASE_URL}/decisions` |
 | ヘッダ     | `Authorization: Bearer {DECISION_API_KEY}`、`Content-Type: application/json` |
 | ボディ     | OpenAI 互換 `{ model, messages, temperature: 0, max_tokens, response_format }` |
 | 期待レスポンス | `choices[0].message.content` に判定 JSON（`tool_calls` 形式や直下 `decision` キーも許容） |
 | 判定 JSON | `decision` / `reason` / `confidence` / `risk` / `categories`             |
 
 `model` には `DECISION_MODEL` の値がそのまま入ります。どちらのエンドポイントを既定で使うかは
-`DECISION_API_TYPE` で選びます（`system-one` / `decision`）。
+`DECISION_API_TYPE` で選びます（`system-one` → `/systemone`、`decision` → `/decisions`）。
 
 `response_format` に `json_schema` を指定しますが、ゲートウェイが 400/422 で拒否した場合は
 自動的に外して再送します。応答がコードフェンスや前置きを含む場合も、最初の JSON オブジェクトを抽出します。
@@ -205,7 +205,7 @@ DECISION_API_TYPE=system-one
 
 | 変数                             | 既定                 | 用途                                         |
 | ------------------------------ | ------------------ | ------------------------------------------ |
-| `DECISION_ESCALATION`          | `off`              | 低確信時に `/decision` へ二次判定                     |
+| `DECISION_ESCALATION`          | `off`              | 低確信時に `/decisions` へ二次判定                     |
 | `DECISION_ESCALATE_CONFIDENCE` | `0.6`              | エスカレーション閾値                                 |
 | `DECISION_TIMEOUT_SECONDS`     | `10`               | 1 リクエストのタイムアウト                             |
 | `DECISION_MAX_RETRIES`         | `2`                | リトライ回数（指数バックオフ）                            |
@@ -263,8 +263,8 @@ flowchart LR
   A -.->|optional preToolUse hook| C[dist/hook.cjs]
   B --> D[Guard]
   C --> D
-  D -->|POST /system-one| E[Decision API]
-  D -->|POST /decision<br/>低確信時のみ| E
+  D -->|POST /systemone| E[Decision API]
+  D -->|POST /decisions<br/>低確信時のみ| E
   D --> F[logs/audit.jsonl]
 ```
 

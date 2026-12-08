@@ -95,6 +95,88 @@ var AuditLog = class {
   }
 };
 
+// src/config.ts
+var API_PATHS = {
+  "system-one": "systemone",
+  decision: "decisions"
+};
+var ConfigError = class extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "ConfigError";
+  }
+};
+var API_TYPES = ["system-one", "decision"];
+var FAILURE_MODES = ["ask_user", "deny", "allow"];
+var GUARD_MODES = ["write_only", "all"];
+function readString(env, name) {
+  const raw = env[name];
+  if (raw === void 0) return void 0;
+  const trimmed = raw.trim();
+  return trimmed === "" ? void 0 : trimmed;
+}
+function readRequired(env, name, hint) {
+  const value = readString(env, name);
+  if (value === void 0) {
+    throw new ConfigError(`${name} environment variable is required (${hint}).`);
+  }
+  return value;
+}
+function readNumber(env, name, fallback, min, max) {
+  const raw = readString(env, name);
+  if (raw === void 0) return fallback;
+  const value = Number(raw);
+  if (!Number.isFinite(value)) {
+    throw new ConfigError(`${name} must be a number, got ${JSON.stringify(raw)}`);
+  }
+  if (value < min || value > max) {
+    throw new ConfigError(`${name} must be between ${min} and ${max}, got ${value}`);
+  }
+  return value;
+}
+function readEnum(env, name, allowed, fallback) {
+  const raw = readString(env, name)?.toLowerCase();
+  if (raw === void 0) return fallback;
+  const match = allowed.find((candidate) => candidate === raw);
+  if (match === void 0) {
+    throw new ConfigError(`${name} must be one of ${allowed.join(", ")}, got ${JSON.stringify(raw)}`);
+  }
+  return match;
+}
+function readBoolean(env, name, fallback) {
+  const raw = readString(env, name)?.toLowerCase();
+  if (raw === void 0) return fallback;
+  if (["1", "true", "yes", "on"].includes(raw)) return true;
+  if (["0", "false", "no", "off"].includes(raw)) return false;
+  throw new ConfigError(`${name} must be a boolean (on/off), got ${JSON.stringify(raw)}`);
+}
+function loadConfig(env = process.env) {
+  const baseUrl = readRequired(env, "DECISION_BASE_URL", "for example http://127.0.0.1:4000/v1");
+  let parsed;
+  try {
+    parsed = new URL(baseUrl);
+  } catch {
+    throw new ConfigError(`DECISION_BASE_URL is not a valid URL: ${JSON.stringify(baseUrl)}`);
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new ConfigError(`DECISION_BASE_URL must use http or https, got ${parsed.protocol}`);
+  }
+  return {
+    baseUrl: baseUrl.replace(/\/+$/, ""),
+    apiKey: readRequired(env, "DECISION_API_KEY", "the gateway API key"),
+    apiType: readEnum(env, "DECISION_API_TYPE", API_TYPES, "system-one"),
+    model: readRequired(env, "DECISION_MODEL", "the model name the gateway should route to"),
+    escalation: readBoolean(env, "DECISION_ESCALATION", false),
+    escalateConfidence: readNumber(env, "DECISION_ESCALATE_CONFIDENCE", 0.6, 0, 1),
+    timeoutMs: Math.round(readNumber(env, "DECISION_TIMEOUT_SECONDS", 10, 0.1, 300) * 1e3),
+    maxRetries: Math.round(readNumber(env, "DECISION_MAX_RETRIES", 2, 0, 10)),
+    cacheTtlMs: Math.round(readNumber(env, "DECISION_CACHE_TTL_SECONDS", 0, 0, 86400) * 1e3),
+    failureMode: readEnum(env, "DECISION_FAILURE_MODE", FAILURE_MODES, "ask_user"),
+    guardMode: readEnum(env, "GUARD_MODE", GUARD_MODES, "write_only"),
+    auditLogPath: readString(env, "GUARD_AUDIT_LOG") ?? "logs/audit.jsonl"
+  };
+}
+
 // src/prompt.ts
 var MAX_ARGS_CHARS = 8e3;
 var SYSTEM_PROMPT = `You are Decision Guard, a security reviewer for an autonomous coding agent.
@@ -20003,7 +20085,7 @@ var DecisionClient = class {
   config;
   fetchImpl;
   endpoint(apiType) {
-    return `${this.config.baseUrl}/${apiType}`;
+    return `${this.config.baseUrl}/${API_PATHS[apiType]}`;
   }
   buildBody(input2, withSchema) {
     const body = {
@@ -20121,84 +20203,6 @@ var DecisionClient = class {
     }
   }
 };
-
-// src/config.ts
-var ConfigError = class extends Error {
-  constructor(message) {
-    super(message);
-    this.name = "ConfigError";
-  }
-};
-var API_TYPES = ["system-one", "decision"];
-var FAILURE_MODES = ["ask_user", "deny", "allow"];
-var GUARD_MODES = ["write_only", "all"];
-function readString(env, name) {
-  const raw = env[name];
-  if (raw === void 0) return void 0;
-  const trimmed = raw.trim();
-  return trimmed === "" ? void 0 : trimmed;
-}
-function readRequired(env, name, hint) {
-  const value = readString(env, name);
-  if (value === void 0) {
-    throw new ConfigError(`${name} environment variable is required (${hint}).`);
-  }
-  return value;
-}
-function readNumber(env, name, fallback, min, max) {
-  const raw = readString(env, name);
-  if (raw === void 0) return fallback;
-  const value = Number(raw);
-  if (!Number.isFinite(value)) {
-    throw new ConfigError(`${name} must be a number, got ${JSON.stringify(raw)}`);
-  }
-  if (value < min || value > max) {
-    throw new ConfigError(`${name} must be between ${min} and ${max}, got ${value}`);
-  }
-  return value;
-}
-function readEnum(env, name, allowed, fallback) {
-  const raw = readString(env, name)?.toLowerCase();
-  if (raw === void 0) return fallback;
-  const match = allowed.find((candidate) => candidate === raw);
-  if (match === void 0) {
-    throw new ConfigError(`${name} must be one of ${allowed.join(", ")}, got ${JSON.stringify(raw)}`);
-  }
-  return match;
-}
-function readBoolean(env, name, fallback) {
-  const raw = readString(env, name)?.toLowerCase();
-  if (raw === void 0) return fallback;
-  if (["1", "true", "yes", "on"].includes(raw)) return true;
-  if (["0", "false", "no", "off"].includes(raw)) return false;
-  throw new ConfigError(`${name} must be a boolean (on/off), got ${JSON.stringify(raw)}`);
-}
-function loadConfig(env = process.env) {
-  const baseUrl = readRequired(env, "DECISION_BASE_URL", "for example http://127.0.0.1:4000/v1");
-  let parsed;
-  try {
-    parsed = new URL(baseUrl);
-  } catch {
-    throw new ConfigError(`DECISION_BASE_URL is not a valid URL: ${JSON.stringify(baseUrl)}`);
-  }
-  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    throw new ConfigError(`DECISION_BASE_URL must use http or https, got ${parsed.protocol}`);
-  }
-  return {
-    baseUrl: baseUrl.replace(/\/+$/, ""),
-    apiKey: readRequired(env, "DECISION_API_KEY", "the gateway API key"),
-    apiType: readEnum(env, "DECISION_API_TYPE", API_TYPES, "system-one"),
-    model: readRequired(env, "DECISION_MODEL", "the model name the gateway should route to"),
-    escalation: readBoolean(env, "DECISION_ESCALATION", false),
-    escalateConfidence: readNumber(env, "DECISION_ESCALATE_CONFIDENCE", 0.6, 0, 1),
-    timeoutMs: Math.round(readNumber(env, "DECISION_TIMEOUT_SECONDS", 10, 0.1, 300) * 1e3),
-    maxRetries: Math.round(readNumber(env, "DECISION_MAX_RETRIES", 2, 0, 10)),
-    cacheTtlMs: Math.round(readNumber(env, "DECISION_CACHE_TTL_SECONDS", 0, 0, 86400) * 1e3),
-    failureMode: readEnum(env, "DECISION_FAILURE_MODE", FAILURE_MODES, "ask_user"),
-    guardMode: readEnum(env, "GUARD_MODE", GUARD_MODES, "write_only"),
-    auditLogPath: readString(env, "GUARD_AUDIT_LOG") ?? "logs/audit.jsonl"
-  };
-}
 
 // src/policy.ts
 var import_node_crypto = require("node:crypto");

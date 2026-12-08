@@ -1,4 +1,4 @@
-import type { Config, DecisionApiType } from "./config.js";
+import { API_PATHS, type Config, type DecisionApiType } from "./config.js";
 import { buildMessages, VERDICT_JSON_SCHEMA, type PromptInput } from "./prompt.js";
 import { verdictSchema, type Verdict } from "./types.js";
 
@@ -117,7 +117,7 @@ export class DecisionClient {
   ) {}
 
   private endpoint(apiType: DecisionApiType): string {
-    return `${this.config.baseUrl}/${apiType}`;
+    return `${this.config.baseUrl}/${API_PATHS[apiType]}`;
   }
 
   private buildBody(input: PromptInput, withSchema: boolean): string {

@@ -38,11 +38,11 @@ Guarded by default (`GUARD_MODE=write_only`): `terminal`, `edit`, `create`, `del
 
 | Variable | Required | Meaning |
 | --- | --- | --- |
-| `DECISION_BASE_URL` | yes | Base URL of the decision gateway; the guard appends `/system-one` or `/decision`. |
+| `DECISION_BASE_URL` | yes | Base URL of the decision gateway; the guard appends `/systemone` or `/decisions`. |
 | `DECISION_API_KEY` | yes | Bearer token for the gateway. |
 | `DECISION_MODEL` | yes | Model name sent in the request body. |
 | `DECISION_API_TYPE` | no (`system-one`) | Which endpoint decides by default. |
-| `DECISION_ESCALATION` | no (`off`) | Escalate low-confidence verdicts to `/decision`. |
+| `DECISION_ESCALATION` | no (`off`) | Escalate low-confidence verdicts to `/decisions`. |
 | `DECISION_FAILURE_MODE` | no (`ask_user`) | Verdict when the API is unreachable. |
 | `GUARD_MODE` | no (`write_only`) | `write_only` or `all`. |
 
@@ -56,7 +56,7 @@ Guarded by default (`GUARD_MODE=write_only`): `terminal`, `edit`, `create`, `del
   - `src/types.ts` — zod schemas for verdicts, results, policy, health.
   - `src/tools.ts` — tool-name normalization and mutating/read-only classification.
   - `src/prompt.ts` — system prompt, JSON schema, user prompt builder.
-  - `src/client.ts` — HTTP client for `/system-one` and `/decision`.
+  - `src/client.ts` — HTTP client for `/systemone` and `/decisions`.
   - `src/policy.ts` — guard orchestration, caching, failure fallback.
   - `src/audit.ts` — JSONL audit log with secret redaction.
   - `src/server.ts` — MCP tool registration.
