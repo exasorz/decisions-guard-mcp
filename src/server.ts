@@ -11,7 +11,7 @@ export const SERVER_VERSION = "0.1.0";
 
 const SERVER_INSTRUCTIONS = `Decisions Guard reviews proposed tool calls with a small decision model instead of a full LLM.
 
-Workflow for every mutating action (terminal commands, file edits, file creation, deletion, web fetches):
+Workflow for every guarded action (by default terminal commands, file edits, file creation, deletion, web fetches):
 1. Call evaluate_tool_call with the exact tool name and arguments you are about to use.
 2. If decision is ALLOW, run the tool.
 3. If decision is ASK_USER, ask the user for confirmation and quote the reason before running anything.
@@ -49,7 +49,7 @@ export function createServer(deps: ServerDeps): McpServer {
       title: "Evaluate a tool call",
       description:
         "Ask the decision model whether a proposed tool call may run. Returns ALLOW, ASK_USER, or DENY with a reason. " +
-        "Call this before every mutating tool call (terminal, edit, create, delete, web fetch).",
+        "Call this before every guarded tool call (see get_guard_policy; by default terminal, edit, create, delete, web fetch).",
       inputSchema: {
         tool_name: z
           .string()

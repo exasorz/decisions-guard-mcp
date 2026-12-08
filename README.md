@@ -9,7 +9,7 @@ OpenAI 互換 API 経由で呼び出し、`ALLOW` / `ASK_USER` / `DENY` の 3 �
 ## 特徴
 
 - **3 値の判定** — `ALLOW`（実行可）/ `ASK_USER`（人に確認）/ `DENY`（拒否）
-- **書き込み系だけを審査** — 既定では `terminal` / `edit` / `create` / `delete` / `web_fetch` のみ判定し、読み取り系は即 `ALLOW`
+- **書き込み系だけを審査** — 既定では `terminal` / `edit` / `create` / `delete` / `web_fetch` のみ判定し、読み取り系は即 `ALLOW`（対象は `GUARDED_TOOLS` / `SKIPPED_TOOLS` で変更可）
 - **System One と Decision の 2 エンドポイント** — `DECISION_API_TYPE` で既定を選択。低確信時のみ Decision にエスカレーション可能
 - **fail-safe** — 判定 API に到達できない場合は既定で `ASK_USER`（設定で `deny` / `allow` に変更可）
 - **監査ログ** — 判定結果を JSONL で記録（`DECISION_API_KEY` などの秘匿値は自動マスク）
@@ -69,6 +69,8 @@ DECISION_API_TYPE=systemone
         "DECISION_CACHE_TTL_SECONDS": "0",
         "DECISION_FAILURE_MODE": "ask_user",
         "GUARD_MODE": "write_only",
+        "GUARDED_TOOLS": "terminal,edit,create,delete,web_fetch",
+        "SKIPPED_TOOLS": "read,search,list,ask_user,todo,task,web_search,other",
         "GUARD_AUDIT_LOG": "logs/audit.jsonl"
       },
       "tools": ["*"]
@@ -98,6 +100,8 @@ DECISION_API_TYPE=systemone
         "DECISION_CACHE_TTL_SECONDS": "0",
         "DECISION_FAILURE_MODE": "ask_user",
         "GUARD_MODE": "write_only",
+        "GUARDED_TOOLS": "terminal,edit,create,delete,web_fetch",
+        "SKIPPED_TOOLS": "read,search,list,ask_user,todo,task,web_search,other",
         "GUARD_AUDIT_LOG": "logs/audit.jsonl"
       },
       "tools": ["*"]
@@ -214,8 +218,17 @@ API 応答の場合は、コードフェンスや前置きを含んでいても�
 | `DECISION_MAX_RETRIES`         | `2`                | リトライ回数（指数バックオフ）                            |
 | `DECISION_CACHE_TTL_SECONDS`   | `0`                | 同一ツール + 引数のキャッシュ TTL。`0` で無効               |
 | `DECISION_FAILURE_MODE`        | `ask_user`         | 判定 API 失敗時の挙動（`ask_user` / `deny` / `allow`） |
-| `GUARD_MODE`                   | `write_only`       | `write_only`（書き込み系のみ）/ `all`（全ツール）          |
+| `GUARD_MODE`                   | `write_only`       | `write_only`（対象ツールのみ）/ `all`（全ツール）          |
+| `GUARDED_TOOLS`                | `terminal,edit,create,delete,web_fetch` | `write_only` で判定するツール（カンマ区切りの正規名） |
+| `SKIPPED_TOOLS`                | `read,search,list,ask_user,todo,task,web_search,other` | `write_only` で判定しないツール（カンマ区切りの正規名） |
 | `GUARD_AUDIT_LOG`              | `logs/audit.jsonl` | 監査ログの出力先                                   |
+
+`GUARDED_TOOLS` / `SKIPPED_TOOLS` はカンマ区切りで、`terminal` / `edit` / `create` / `delete` / `web_fetch` /
+`web_search` / `read` / `search` / `list` / `ask_user` / `todo` / `task` / `mcp` / `other` の正規名を受け付けます。
+`run_in_terminal` や `apply_patch` などの別名も正規名に変換されます。未知の名前は起動時エラーになります。
+両方に同じツールを書いた場合も起動時エラーです。
+どちらのリストにも無いツールは、従来どおり書き込み系なら判定、読み取り系ならスキップされます。
+`GUARD_MODE=all` のときは両リストとも無視され、すべてのツールが判定されます。
 
 ## preToolUse フック（任意）
 

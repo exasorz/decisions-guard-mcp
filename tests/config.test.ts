@@ -80,4 +80,50 @@ describe("loadConfig", () => {
     expect(API_PATHS["systemone"]).toBe("systemone");
     expect(API_PATHS["decisions"]).toBe("decisions");
   });
+
+  it("defaults the guarded and skipped tool lists", () => {
+    const config = loadConfig({ ...base });
+    expect(config.guardedTools).toEqual(["terminal", "edit", "create", "delete", "web_fetch"]);
+    expect(config.skippedTools).toEqual([
+      "read",
+      "search",
+      "list",
+      "ask_user",
+      "todo",
+      "task",
+      "web_search",
+      "other",
+    ]);
+  });
+
+  it("parses GUARDED_TOOLS and SKIPPED_TOOLS", () => {
+    const config = loadConfig({
+      ...base,
+      GUARDED_TOOLS: " terminal , mcp ,terminal ",
+      SKIPPED_TOOLS: "read,web_search",
+    });
+    expect(config.guardedTools).toEqual(["terminal", "mcp"]);
+    expect(config.skippedTools).toEqual(["read", "web_search"]);
+  });
+
+  it("normalizes tool aliases in GUARDED_TOOLS and SKIPPED_TOOLS", () => {
+    const config = loadConfig({
+      ...base,
+      GUARDED_TOOLS: "run_in_terminal,apply_patch",
+      SKIPPED_TOOLS: "read_file,grep_search",
+    });
+    expect(config.guardedTools).toEqual(["terminal", "edit"]);
+    expect(config.skippedTools).toEqual(["read", "search"]);
+  });
+
+  it("rejects unknown or empty tool lists", () => {
+    expect(() => loadConfig({ ...base, GUARDED_TOOLS: "terminal,rm_rf" })).toThrow(ConfigError);
+    expect(() => loadConfig({ ...base, SKIPPED_TOOLS: " , " })).toThrow(ConfigError);
+  });
+
+  it("rejects a tool listed as both guarded and skipped", () => {
+    expect(() => loadConfig({ ...base, GUARDED_TOOLS: "terminal,read", SKIPPED_TOOLS: "read" })).toThrow(
+      ConfigError,
+    );
+  });
 });

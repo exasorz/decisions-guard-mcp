@@ -32,7 +32,8 @@ of three verdicts:
 
 Guarded by default (`GUARD_MODE=write_only`): `terminal`, `edit`, `create`, `delete`,
 `web_fetch`. Read-only tools (`read`, `search`, `list`, `ask_user`, `todo`, `task`,
-`web_search`) are skipped and return `ALLOW` with `source: "policy"`.
+`web_search`, `other`) are skipped and return `ALLOW` with `source: "policy"`.
+Both lists are configurable with `GUARDED_TOOLS` / `SKIPPED_TOOLS`.
 
 ## Configuration
 
@@ -45,6 +46,8 @@ Guarded by default (`GUARD_MODE=write_only`): `terminal`, `edit`, `create`, `del
 | `DECISION_ESCALATION` | no (`off`) | Escalate low-confidence verdicts to `/decisions`. |
 | `DECISION_FAILURE_MODE` | no (`ask_user`) | Verdict when the API is unreachable. |
 | `GUARD_MODE` | no (`write_only`) | `write_only` or `all`. |
+| `GUARDED_TOOLS` | no (`terminal,edit,create,delete,web_fetch`) | Comma-separated canonical tools evaluated in `write_only` mode. |
+| `SKIPPED_TOOLS` | no (`read,search,list,ask_user,todo,task,web_search,other`) | Comma-separated canonical tools skipped in `write_only` mode. |
 
 ## Working on this codebase
 

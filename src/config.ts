@@ -1,3 +1,12 @@
+import {
+  CANONICAL_TOOLS,
+  DEFAULT_GUARDED_TOOLS,
+  DEFAULT_SKIPPED_TOOLS,
+  isCanonicalTool,
+  normalizeToolName,
+  type CanonicalTool,
+} from "./tools.js";
+
 export type DecisionApiType = "systemone" | "decisions";
 export type FailureMode = "ask_user" | "deny" | "allow";
 export type GuardMode = "write_only" | "all";
@@ -22,6 +31,10 @@ export interface Config {
   cacheTtlMs: number;
   failureMode: FailureMode;
   guardMode: GuardMode;
+  /** Canonical tools evaluated in `write_only` mode. */
+  guardedTools: readonly CanonicalTool[];
+  /** Canonical tools skipped in `write_only` mode. */
+  skippedTools: readonly CanonicalTool[];
   auditLogPath: string;
 }
 
@@ -87,6 +100,37 @@ function readBoolean(env: NodeJS.ProcessEnv, name: string, fallback: boolean): b
   throw new ConfigError(`${name} must be a boolean (on/off), got ${JSON.stringify(raw)}`);
 }
 
+function readToolList(
+  env: NodeJS.ProcessEnv,
+  name: string,
+  fallback: readonly CanonicalTool[],
+): readonly CanonicalTool[] {
+  const raw = readString(env, name);
+  if (raw === undefined) return fallback;
+
+  const entries = raw
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter((entry) => entry !== "");
+  if (entries.length === 0) {
+    throw new ConfigError(`${name} must list at least one tool, got ${JSON.stringify(raw)}`);
+  }
+
+  const tools: CanonicalTool[] = [];
+  for (const entry of entries) {
+    const lower = entry.toLowerCase();
+    const canonical = isCanonicalTool(lower) ? lower : normalizeToolName(entry);
+    // Unknown names normalize to "other", so only an explicit "other" is accepted.
+    if (canonical === "other" && lower !== "other") {
+      throw new ConfigError(
+        `${name} must use canonical tool names (${CANONICAL_TOOLS.join(", ")}), got ${JSON.stringify(entry)}`,
+      );
+    }
+    if (!tools.includes(canonical)) tools.push(canonical);
+  }
+  return tools;
+}
+
 function readApiType(env: NodeJS.ProcessEnv): DecisionApiType {
   const raw = readString(env, "DECISION_API_TYPE")?.toLowerCase();
   if (raw === undefined) return "systemone";
@@ -113,6 +157,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     throw new ConfigError(`DECISION_BASE_URL must use http or https, got ${parsed.protocol}`);
   }
 
+  const guardedTools = readToolList(env, "GUARDED_TOOLS", DEFAULT_GUARDED_TOOLS);
+  const skippedTools = readToolList(env, "SKIPPED_TOOLS", DEFAULT_SKIPPED_TOOLS);
+  const overlap = guardedTools.filter((tool) => skippedTools.includes(tool));
+  if (overlap.length > 0) {
+    throw new ConfigError(
+      `GUARDED_TOOLS and SKIPPED_TOOLS must not overlap, got ${overlap.map((tool) => JSON.stringify(tool)).join(", ")}`,
+    );
+  }
+
   return {
     baseUrl: baseUrl.replace(/\/+$/, ""),
     apiKey: readRequired(env, "DECISION_API_KEY", "the gateway API key"),
@@ -125,6 +178,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     cacheTtlMs: Math.round(readNumber(env, "DECISION_CACHE_TTL_SECONDS", 0, 0, 86_400) * 1000),
     failureMode: readEnum(env, "DECISION_FAILURE_MODE", FAILURE_MODES, "ask_user"),
     guardMode: readEnum(env, "GUARD_MODE", GUARD_MODES, "write_only"),
+    guardedTools,
+    skippedTools,
     auditLogPath: readString(env, "GUARD_AUDIT_LOG") ?? "logs/audit.jsonl",
   };
 }

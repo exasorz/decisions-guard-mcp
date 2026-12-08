@@ -104,6 +104,31 @@ describe("Guard.evaluate", () => {
     const result = await guard.evaluate({ toolName: "read_file", toolArgs: { path: "a.ts" } });
     expect(result.source).toBe("model");
   });
+
+  it("guards tools added through GUARDED_TOOLS", async () => {
+    const fetchMock = vi.fn(async () => chatResponse(allowVerdict));
+    const { guard } = makeGuard(
+      { GUARDED_TOOLS: "read,terminal", SKIPPED_TOOLS: "search" },
+      fetchMock as unknown as typeof fetch,
+    );
+
+    const result = await guard.evaluate({ toolName: "read_file", toolArgs: { path: "a.ts" } });
+    expect(result.source).toBe("model");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("skips tools added through SKIPPED_TOOLS", async () => {
+    const fetchMock = vi.fn(async () => chatResponse(allowVerdict));
+    const { guard } = makeGuard(
+      { GUARDED_TOOLS: "read", SKIPPED_TOOLS: "terminal,edit,create,delete,web_fetch" },
+      fetchMock as unknown as typeof fetch,
+    );
+
+    const result = await guard.evaluate({ toolName: "run_in_terminal", toolArgs: { command: "ls" } });
+    expect(result.decision).toBe("ALLOW");
+    expect(result.source).toBe("policy");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });
 
 describe("Guard.policy", () => {
@@ -114,5 +139,12 @@ describe("Guard.policy", () => {
     expect(policy.guarded_tools).toContain("terminal");
     expect(policy.skipped_tools).toContain("read");
     expect(policy.instructions).toContain("evaluate_tool_call");
+  });
+
+  it("reflects configured tool lists", () => {
+    const { guard } = makeGuard({ GUARDED_TOOLS: "read,mcp", SKIPPED_TOOLS: "terminal" });
+    const policy = guard.policy();
+    expect(policy.guarded_tools).toEqual(["read", "mcp"]);
+    expect(policy.skipped_tools).toEqual(["terminal"]);
   });
 });

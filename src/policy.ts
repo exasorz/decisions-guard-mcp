@@ -45,15 +45,15 @@ export class Guard {
   policy(): GuardPolicy {
     return {
       mode: this.config.guardMode,
-      guarded_tools: ["terminal", "edit", "create", "delete", "web_fetch"],
-      skipped_tools: ["read", "search", "list", "ask_user", "todo", "task", "web_search", "other"],
+      guarded_tools: [...this.config.guardedTools],
+      skipped_tools: [...this.config.skippedTools],
       failure_mode: this.config.failureMode,
       model: this.config.model,
       escalation: this.config.escalation,
       cache_ttl_seconds: this.config.cacheTtlMs / 1000,
       audit_log: this.config.auditLogPath,
       instructions:
-        "Call evaluate_tool_call before every mutating tool call. Run the tool only when decision is ALLOW. " +
+        "Call evaluate_tool_call before every guarded tool call. Run the tool only when decision is ALLOW. " +
         "When decision is ASK_USER, ask the user for confirmation and quote the reason. " +
         "When decision is DENY, do not run the tool and explain why.",
     };
@@ -78,10 +78,16 @@ export class Guard {
   async evaluate(input: EvaluateInput): Promise<DecisionResult> {
     const canonical = normalizeToolName(input.toolName);
 
-    if (!requiresEvaluation(canonical, this.config.guardMode)) {
+    if (
+      !requiresEvaluation(canonical, {
+        mode: this.config.guardMode,
+        guardedTools: this.config.guardedTools,
+        skippedTools: this.config.skippedTools,
+      })
+    ) {
       return {
         decision: "ALLOW",
-        reason: `Tool "${input.toolName}" is read-only and outside the guard scope (${this.config.guardMode}).`,
+        reason: `Tool "${input.toolName}" is outside the guard scope (${this.config.guardMode}).`,
         confidence: 1,
         risk: "low",
         categories: ["not-guarded"],

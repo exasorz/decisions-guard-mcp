@@ -88,12 +88,14 @@ const ALIASES: Record<string, CanonicalTool> = {
   grep_search: "search",
   grepsearch: "search",
   rg: "search",
+  search: "search",
   glob: "list",
   file_search: "list",
   filesearch: "list",
   list_dir: "list",
   listdir: "list",
   ls: "list",
+  list: "list",
   // interaction
   ask_user: "ask_user",
   askuser: "ask_user",
@@ -108,18 +110,21 @@ const ALIASES: Record<string, CanonicalTool> = {
   agent: "task",
   runsubagent: "task",
   run_subagent: "task",
+  // namespaced MCP tools
+  mcp: "mcp",
 };
 
-const MUTATING: ReadonlySet<CanonicalTool> = new Set<CanonicalTool>([
+/** Tools evaluated by default in `write_only` mode. */
+export const DEFAULT_GUARDED_TOOLS: readonly CanonicalTool[] = [
   "terminal",
   "edit",
   "create",
   "delete",
   "web_fetch",
-]);
+];
 
-/** Tools that are always safe to skip in `write_only` mode. */
-export const READ_ONLY_TOOLS: readonly CanonicalTool[] = [
+/** Tools skipped by default in `write_only` mode. */
+export const DEFAULT_SKIPPED_TOOLS: readonly CanonicalTool[] = [
   "read",
   "search",
   "list",
@@ -129,6 +134,21 @@ export const READ_ONLY_TOOLS: readonly CanonicalTool[] = [
   "web_search",
   "other",
 ];
+
+/** Backwards-compatible alias for the default skip list. */
+export const READ_ONLY_TOOLS: readonly CanonicalTool[] = DEFAULT_SKIPPED_TOOLS;
+
+const MUTATING: ReadonlySet<CanonicalTool> = new Set<CanonicalTool>([
+  "terminal",
+  "edit",
+  "create",
+  "delete",
+  "web_fetch",
+]);
+
+export function isCanonicalTool(name: string): name is CanonicalTool {
+  return (CANONICAL_TOOLS as readonly string[]).includes(name);
+}
 
 export function normalizeToolName(rawName: string): CanonicalTool {
   const key = rawName.trim().toLowerCase().replace(/[\s-]+/g, "_");
@@ -149,8 +169,24 @@ export function isMutating(canonical: CanonicalTool): boolean {
   return MUTATING.has(canonical);
 }
 
-/** True when the call must be evaluated under the given guard mode. */
-export function requiresEvaluation(canonical: CanonicalTool, mode: "write_only" | "all"): boolean {
-  if (mode === "all") return true;
+export interface GuardScope {
+  mode: "write_only" | "all";
+  guardedTools: readonly CanonicalTool[];
+  skippedTools: readonly CanonicalTool[];
+}
+
+/**
+ * True when the call must be evaluated under the given guard scope.
+ * `all` evaluates everything; `write_only` honours the explicit guarded/skipped
+ * lists and falls back to the mutating classification for unlisted tools.
+ */
+export function requiresEvaluation(canonical: CanonicalTool, scope: "write_only" | "all" | GuardScope): boolean {
+  if (typeof scope === "string") {
+    if (scope === "all") return true;
+    return isMutating(canonical);
+  }
+  if (scope.mode === "all") return true;
+  if (scope.skippedTools.includes(canonical)) return false;
+  if (scope.guardedTools.includes(canonical)) return true;
   return isMutating(canonical);
 }

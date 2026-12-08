@@ -49,4 +49,26 @@ describe("guard scope", () => {
   it("evaluates everything in all mode", () => {
     expect(requiresEvaluation(normalizeToolName("read_file"), "all")).toBe(true);
   });
+
+  it("honours explicit guarded and skipped lists in write_only mode", () => {
+    const scope = {
+      mode: "write_only" as const,
+      guardedTools: ["read", "mcp"] as const,
+      skippedTools: ["terminal", "edit", "create", "delete", "web_fetch"] as const,
+    };
+    expect(requiresEvaluation(normalizeToolName("read_file"), scope)).toBe(true);
+    expect(requiresEvaluation(normalizeToolName("mcp__github__create_issue"), scope)).toBe(true);
+    expect(requiresEvaluation(normalizeToolName("run_in_terminal"), scope)).toBe(false);
+    expect(requiresEvaluation(normalizeToolName("apply_patch"), scope)).toBe(false);
+  });
+
+  it("falls back to the mutating classification for unlisted tools", () => {
+    const scope = {
+      mode: "write_only" as const,
+      guardedTools: ["read"] as const,
+      skippedTools: ["search"] as const,
+    };
+    expect(requiresEvaluation(normalizeToolName("run_in_terminal"), scope)).toBe(true);
+    expect(requiresEvaluation(normalizeToolName("grep_search"), scope)).toBe(false);
+  });
 });

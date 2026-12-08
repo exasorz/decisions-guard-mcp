@@ -95,6 +95,166 @@ var AuditLog = class {
   }
 };
 
+// src/tools.ts
+var CANONICAL_TOOLS = [
+  "terminal",
+  "edit",
+  "create",
+  "delete",
+  "web_fetch",
+  "web_search",
+  "read",
+  "search",
+  "list",
+  "ask_user",
+  "todo",
+  "task",
+  "mcp",
+  "other"
+];
+var ALIASES = {
+  // terminal
+  run_in_terminal: "terminal",
+  runinterminal: "terminal",
+  run_terminal_cmd: "terminal",
+  runterminalcmd: "terminal",
+  terminal: "terminal",
+  bash: "terminal",
+  shell: "terminal",
+  powershell: "terminal",
+  execute_command: "terminal",
+  executecommand: "terminal",
+  // edit
+  edit: "edit",
+  edit_file: "edit",
+  editfile: "edit",
+  editfiles: "edit",
+  apply_patch: "edit",
+  applypatch: "edit",
+  str_replace_editor: "edit",
+  strreplaceeditor: "edit",
+  replace_string_in_file: "edit",
+  replacestringinfile: "edit",
+  multi_replace_string_in_file: "edit",
+  multireplacestringinfile: "edit",
+  insert_edit_into_file: "edit",
+  inserteditintofile: "edit",
+  write: "edit",
+  notebook_edit: "edit",
+  notebookedit: "edit",
+  // create
+  create: "create",
+  create_file: "create",
+  createfile: "create",
+  createfiles: "create",
+  write_file: "create",
+  writefile: "create",
+  new_file: "create",
+  newfile: "create",
+  // delete
+  delete: "delete",
+  delete_file: "delete",
+  deletefile: "delete",
+  deletefiles: "delete",
+  remove_file: "delete",
+  removefile: "delete",
+  // web
+  web_fetch: "web_fetch",
+  webfetch: "web_fetch",
+  fetch_webpage: "web_fetch",
+  fetchwebpage: "web_fetch",
+  fetch: "web_fetch",
+  web_search: "web_search",
+  websearch: "web_search",
+  search_web: "web_search",
+  searchweb: "web_search",
+  // read-only
+  read: "read",
+  read_file: "read",
+  readfile: "read",
+  view: "read",
+  get_errors: "read",
+  geterrors: "read",
+  grep: "search",
+  grep_search: "search",
+  grepsearch: "search",
+  rg: "search",
+  search: "search",
+  glob: "list",
+  file_search: "list",
+  filesearch: "list",
+  list_dir: "list",
+  listdir: "list",
+  ls: "list",
+  list: "list",
+  // interaction
+  ask_user: "ask_user",
+  askuser: "ask_user",
+  askuserquestion: "ask_user",
+  vscode_askquestions: "ask_user",
+  vscodeaskquestions: "ask_user",
+  todo: "todo",
+  update_todo: "todo",
+  updatetodo: "todo",
+  todowrite: "todo",
+  task: "task",
+  agent: "task",
+  runsubagent: "task",
+  run_subagent: "task",
+  // namespaced MCP tools
+  mcp: "mcp"
+};
+var DEFAULT_GUARDED_TOOLS = [
+  "terminal",
+  "edit",
+  "create",
+  "delete",
+  "web_fetch"
+];
+var DEFAULT_SKIPPED_TOOLS = [
+  "read",
+  "search",
+  "list",
+  "ask_user",
+  "todo",
+  "task",
+  "web_search",
+  "other"
+];
+var MUTATING = /* @__PURE__ */ new Set([
+  "terminal",
+  "edit",
+  "create",
+  "delete",
+  "web_fetch"
+]);
+function isCanonicalTool(name) {
+  return CANONICAL_TOOLS.includes(name);
+}
+function normalizeToolName(rawName) {
+  const key = rawName.trim().toLowerCase().replace(/[\s-]+/g, "_");
+  const direct = ALIASES[key];
+  if (direct !== void 0) return direct;
+  const compact = key.replace(/_/g, "");
+  const compactMatch = ALIASES[compact];
+  if (compactMatch !== void 0) return compactMatch;
+  if (key.startsWith("mcp__") || key.includes("/")) return "mcp";
+  return "other";
+}
+function isMutating(canonical) {
+  return MUTATING.has(canonical);
+}
+function requiresEvaluation(canonical, scope) {
+  if (typeof scope === "string") {
+    if (scope === "all") return true;
+    return isMutating(canonical);
+  }
+  if (scope.mode === "all") return true;
+  if (scope.skippedTools.includes(canonical)) return false;
+  if (scope.guardedTools.includes(canonical)) return true;
+  return isMutating(canonical);
+}
+
 // src/config.ts
 var API_PATHS = {
   systemone: "systemone",
@@ -154,6 +314,26 @@ function readBoolean(env, name, fallback) {
   if (["0", "false", "no", "off"].includes(raw)) return false;
   throw new ConfigError(`${name} must be a boolean (on/off), got ${JSON.stringify(raw)}`);
 }
+function readToolList(env, name, fallback) {
+  const raw = readString(env, name);
+  if (raw === void 0) return fallback;
+  const entries = raw.split(",").map((entry) => entry.trim()).filter((entry) => entry !== "");
+  if (entries.length === 0) {
+    throw new ConfigError(`${name} must list at least one tool, got ${JSON.stringify(raw)}`);
+  }
+  const tools = [];
+  for (const entry of entries) {
+    const lower = entry.toLowerCase();
+    const canonical = isCanonicalTool(lower) ? lower : normalizeToolName(entry);
+    if (canonical === "other" && lower !== "other") {
+      throw new ConfigError(
+        `${name} must use canonical tool names (${CANONICAL_TOOLS.join(", ")}), got ${JSON.stringify(entry)}`
+      );
+    }
+    if (!tools.includes(canonical)) tools.push(canonical);
+  }
+  return tools;
+}
 function readApiType(env) {
   const raw = readString(env, "DECISION_API_TYPE")?.toLowerCase();
   if (raw === void 0) return "systemone";
@@ -177,6 +357,14 @@ function loadConfig(env = process.env) {
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
     throw new ConfigError(`DECISION_BASE_URL must use http or https, got ${parsed.protocol}`);
   }
+  const guardedTools = readToolList(env, "GUARDED_TOOLS", DEFAULT_GUARDED_TOOLS);
+  const skippedTools = readToolList(env, "SKIPPED_TOOLS", DEFAULT_SKIPPED_TOOLS);
+  const overlap = guardedTools.filter((tool) => skippedTools.includes(tool));
+  if (overlap.length > 0) {
+    throw new ConfigError(
+      `GUARDED_TOOLS and SKIPPED_TOOLS must not overlap, got ${overlap.map((tool) => JSON.stringify(tool)).join(", ")}`
+    );
+  }
   return {
     baseUrl: baseUrl.replace(/\/+$/, ""),
     apiKey: readRequired(env, "DECISION_API_KEY", "the gateway API key"),
@@ -189,6 +377,8 @@ function loadConfig(env = process.env) {
     cacheTtlMs: Math.round(readNumber(env, "DECISION_CACHE_TTL_SECONDS", 0, 0, 86400) * 1e3),
     failureMode: readEnum(env, "DECISION_FAILURE_MODE", FAILURE_MODES, "ask_user"),
     guardMode: readEnum(env, "GUARD_MODE", GUARD_MODES, "write_only"),
+    guardedTools,
+    skippedTools,
     auditLogPath: readString(env, "GUARD_AUDIT_LOG") ?? "logs/audit.jsonl"
   };
 }
@@ -20314,122 +20504,6 @@ var DecisionClient = class {
 
 // src/policy.ts
 var import_node_crypto = require("node:crypto");
-
-// src/tools.ts
-var ALIASES = {
-  // terminal
-  run_in_terminal: "terminal",
-  runinterminal: "terminal",
-  run_terminal_cmd: "terminal",
-  runterminalcmd: "terminal",
-  terminal: "terminal",
-  bash: "terminal",
-  shell: "terminal",
-  powershell: "terminal",
-  execute_command: "terminal",
-  executecommand: "terminal",
-  // edit
-  edit: "edit",
-  edit_file: "edit",
-  editfile: "edit",
-  editfiles: "edit",
-  apply_patch: "edit",
-  applypatch: "edit",
-  str_replace_editor: "edit",
-  strreplaceeditor: "edit",
-  replace_string_in_file: "edit",
-  replacestringinfile: "edit",
-  multi_replace_string_in_file: "edit",
-  multireplacestringinfile: "edit",
-  insert_edit_into_file: "edit",
-  inserteditintofile: "edit",
-  write: "edit",
-  notebook_edit: "edit",
-  notebookedit: "edit",
-  // create
-  create: "create",
-  create_file: "create",
-  createfile: "create",
-  createfiles: "create",
-  write_file: "create",
-  writefile: "create",
-  new_file: "create",
-  newfile: "create",
-  // delete
-  delete: "delete",
-  delete_file: "delete",
-  deletefile: "delete",
-  deletefiles: "delete",
-  remove_file: "delete",
-  removefile: "delete",
-  // web
-  web_fetch: "web_fetch",
-  webfetch: "web_fetch",
-  fetch_webpage: "web_fetch",
-  fetchwebpage: "web_fetch",
-  fetch: "web_fetch",
-  web_search: "web_search",
-  websearch: "web_search",
-  search_web: "web_search",
-  searchweb: "web_search",
-  // read-only
-  read: "read",
-  read_file: "read",
-  readfile: "read",
-  view: "read",
-  get_errors: "read",
-  geterrors: "read",
-  grep: "search",
-  grep_search: "search",
-  grepsearch: "search",
-  rg: "search",
-  glob: "list",
-  file_search: "list",
-  filesearch: "list",
-  list_dir: "list",
-  listdir: "list",
-  ls: "list",
-  // interaction
-  ask_user: "ask_user",
-  askuser: "ask_user",
-  askuserquestion: "ask_user",
-  vscode_askquestions: "ask_user",
-  vscodeaskquestions: "ask_user",
-  todo: "todo",
-  update_todo: "todo",
-  updatetodo: "todo",
-  todowrite: "todo",
-  task: "task",
-  agent: "task",
-  runsubagent: "task",
-  run_subagent: "task"
-};
-var MUTATING = /* @__PURE__ */ new Set([
-  "terminal",
-  "edit",
-  "create",
-  "delete",
-  "web_fetch"
-]);
-function normalizeToolName(rawName) {
-  const key = rawName.trim().toLowerCase().replace(/[\s-]+/g, "_");
-  const direct = ALIASES[key];
-  if (direct !== void 0) return direct;
-  const compact = key.replace(/_/g, "");
-  const compactMatch = ALIASES[compact];
-  if (compactMatch !== void 0) return compactMatch;
-  if (key.startsWith("mcp__") || key.includes("/")) return "mcp";
-  return "other";
-}
-function isMutating(canonical) {
-  return MUTATING.has(canonical);
-}
-function requiresEvaluation(canonical, mode) {
-  if (mode === "all") return true;
-  return isMutating(canonical);
-}
-
-// src/policy.ts
 var FAILURE_DECISION = {
   ask_user: "ASK_USER",
   deny: "DENY",
@@ -20455,14 +20529,14 @@ var Guard = class {
   policy() {
     return {
       mode: this.config.guardMode,
-      guarded_tools: ["terminal", "edit", "create", "delete", "web_fetch"],
-      skipped_tools: ["read", "search", "list", "ask_user", "todo", "task", "web_search", "other"],
+      guarded_tools: [...this.config.guardedTools],
+      skipped_tools: [...this.config.skippedTools],
       failure_mode: this.config.failureMode,
       model: this.config.model,
       escalation: this.config.escalation,
       cache_ttl_seconds: this.config.cacheTtlMs / 1e3,
       audit_log: this.config.auditLogPath,
-      instructions: "Call evaluate_tool_call before every mutating tool call. Run the tool only when decision is ALLOW. When decision is ASK_USER, ask the user for confirmation and quote the reason. When decision is DENY, do not run the tool and explain why."
+      instructions: "Call evaluate_tool_call before every guarded tool call. Run the tool only when decision is ALLOW. When decision is ASK_USER, ask the user for confirmation and quote the reason. When decision is DENY, do not run the tool and explain why."
     };
   }
   fallback(toolName, canonical, reason, latencyMs) {
@@ -20482,10 +20556,14 @@ var Guard = class {
   }
   async evaluate(input2) {
     const canonical = normalizeToolName(input2.toolName);
-    if (!requiresEvaluation(canonical, this.config.guardMode)) {
+    if (!requiresEvaluation(canonical, {
+      mode: this.config.guardMode,
+      guardedTools: this.config.guardedTools,
+      skippedTools: this.config.skippedTools
+    })) {
       return {
         decision: "ALLOW",
-        reason: `Tool "${input2.toolName}" is read-only and outside the guard scope (${this.config.guardMode}).`,
+        reason: `Tool "${input2.toolName}" is outside the guard scope (${this.config.guardMode}).`,
         confidence: 1,
         risk: "low",
         categories: ["not-guarded"],

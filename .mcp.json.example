@@ -16,6 +16,8 @@
         "DECISION_CACHE_TTL_SECONDS": "0",
         "DECISION_FAILURE_MODE": "ask_user",
         "GUARD_MODE": "write_only",
+        "GUARDED_TOOLS": "terminal,edit,create,delete,web_fetch",
+        "SKIPPED_TOOLS": "read,search,list,ask_user,todo,task,web_search,other",
         "GUARD_AUDIT_LOG": "logs/audit.jsonl"
       },
       "tools": ["*"]
