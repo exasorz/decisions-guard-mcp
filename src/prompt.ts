@@ -112,7 +112,8 @@ export function buildSystemOneRequest(input: PromptInput) {
 
 export function buildDecisionsRequest(input: PromptInput) {
   return {
-    input: buildMessages(input),
+    // A single string keeps every provider happy: some reject system/developer roles.
+    input: `${SYSTEM_PROMPT}\n\n${buildUserPrompt(input)}`,
     questions: [
       {
         type: "choice" as const,

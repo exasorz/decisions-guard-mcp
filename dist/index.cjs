@@ -36890,12 +36890,6 @@ function buildUserPrompt(input2) {
   lines.push("", "arguments:", stringifyArgs(input2.toolArgs));
   return lines.join("\n");
 }
-function buildMessages(input2) {
-  return [
-    { role: "system", content: SYSTEM_PROMPT },
-    { role: "user", content: buildUserPrompt(input2) }
-  ];
-}
 var DECISION_CRITERIA = {
   ALLOW: "Routine, reversible, and clearly within the user's request.",
   ASK_USER: "Plausible but ambiguous or has meaningful blast radius; get human confirmation.",
@@ -36928,7 +36922,10 @@ ${buildUserPrompt(input2)}`,
 }
 function buildDecisionsRequest(input2) {
   return {
-    input: buildMessages(input2),
+    // A single string keeps every provider happy: some reject system/developer roles.
+    input: `${SYSTEM_PROMPT}
+
+${buildUserPrompt(input2)}`,
     questions: [
       {
         type: "choice",

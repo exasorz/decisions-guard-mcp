@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildMessages, buildUserPrompt, VERDICT_JSON_SCHEMA } from "../src/prompt.js";
+import { buildDecisionsRequest, buildMessages, buildUserPrompt, SYSTEM_PROMPT, VERDICT_JSON_SCHEMA } from "../src/prompt.js";
 
 describe("buildUserPrompt", () => {
   it("includes the tool name, normalized tool, and arguments", () => {
@@ -40,6 +40,21 @@ describe("buildMessages", () => {
   it("returns a system and a user message", () => {
     const messages = buildMessages({ toolName: "run_in_terminal", canonicalTool: "terminal", toolArgs: {} });
     expect(messages.map((message) => message.role)).toEqual(["system", "user"]);
+  });
+});
+
+describe("buildDecisionsRequest", () => {
+  it("sends the policy and the tool call as one string input", () => {
+    const request = buildDecisionsRequest({
+      toolName: "run_in_terminal",
+      canonicalTool: "terminal",
+      toolArgs: { command: "npm test" },
+    });
+
+    expect(typeof request.input).toBe("string");
+    expect(request.input).toContain(SYSTEM_PROMPT);
+    expect(request.input).toContain("tool: run_in_terminal");
+    expect(request.questions.map((question) => question.name)).toEqual(["decision", "risk"]);
   });
 });
 
