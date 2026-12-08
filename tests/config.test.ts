@@ -1,0 +1,73 @@
+import { describe, expect, it } from "vitest";
+import { ConfigError, loadConfig } from "../src/config.js";
+
+const base = {
+  DECISION_BASE_URL: "http://127.0.0.1:4000/v1",
+  DECISION_API_KEY: "sk-test",
+  DECISION_MODEL: "system-one",
+};
+
+describe("loadConfig", () => {
+  it("applies defaults", () => {
+    const config = loadConfig({ ...base });
+    expect(config.baseUrl).toBe("http://127.0.0.1:4000/v1");
+    expect(config.apiType).toBe("system-one");
+    expect(config.model).toBe("system-one");
+    expect(config.escalation).toBe(false);
+    expect(config.timeoutMs).toBe(10_000);
+    expect(config.maxRetries).toBe(2);
+    expect(config.failureMode).toBe("ask_user");
+    expect(config.guardMode).toBe("write_only");
+  });
+
+  it("strips trailing slashes from DECISION_BASE_URL", () => {
+    expect(loadConfig({ ...base, DECISION_BASE_URL: "http://host/v1///" }).baseUrl).toBe("http://host/v1");
+  });
+
+  it("requires DECISION_BASE_URL", () => {
+    expect(() => loadConfig({ DECISION_API_KEY: "sk-test", DECISION_MODEL: "m" })).toThrow(ConfigError);
+  });
+
+  it("requires DECISION_API_KEY", () => {
+    expect(() => loadConfig({ DECISION_BASE_URL: "http://host/v1", DECISION_MODEL: "m" })).toThrow(ConfigError);
+  });
+
+  it("requires DECISION_MODEL", () => {
+    expect(() => loadConfig({ DECISION_BASE_URL: "http://host/v1", DECISION_API_KEY: "sk-test" })).toThrow(
+      ConfigError,
+    );
+  });
+
+  it("rejects a non-http DECISION_BASE_URL", () => {
+    expect(() => loadConfig({ ...base, DECISION_BASE_URL: "ftp://host/v1" })).toThrow(ConfigError);
+  });
+
+  it("parses booleans and enums", () => {
+    const config = loadConfig({
+      ...base,
+      DECISION_ESCALATION: "on",
+      DECISION_API_TYPE: "decision",
+      DECISION_FAILURE_MODE: "deny",
+      GUARD_MODE: "all",
+    });
+    expect(config.escalation).toBe(true);
+    expect(config.apiType).toBe("decision");
+    expect(config.failureMode).toBe("deny");
+    expect(config.guardMode).toBe("all");
+  });
+
+  it("keeps DECISION_MODEL as an arbitrary model name", () => {
+    expect(loadConfig({ ...base, DECISION_MODEL: "gpt-4o-mini" }).model).toBe("gpt-4o-mini");
+  });
+
+  it("rejects unknown enum values", () => {
+    expect(() => loadConfig({ ...base, DECISION_API_TYPE: "gpt" })).toThrow(ConfigError);
+    expect(() => loadConfig({ ...base, GUARD_MODE: "sometimes" })).toThrow(ConfigError);
+  });
+
+  it("converts seconds to milliseconds", () => {
+    const config = loadConfig({ ...base, DECISION_TIMEOUT_SECONDS: "2.5", DECISION_CACHE_TTL_SECONDS: "30" });
+    expect(config.timeoutMs).toBe(2_500);
+    expect(config.cacheTtlMs).toBe(30_000);
+  });
+});

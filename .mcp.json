@@ -1,0 +1,24 @@
+{
+  "mcpServers": {
+    "decision-guard": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "decision-guard-mcp"],
+      "env": {
+        "DECISION_BASE_URL": "${DECISION_BASE_URL}",
+        "DECISION_API_KEY": "${DECISION_API_KEY}",
+        "DECISION_MODEL": "${DECISION_MODEL}",
+        "DECISION_API_TYPE": "${DECISION_API_TYPE}",
+        "DECISION_ESCALATION": "off",
+        "DECISION_ESCALATE_CONFIDENCE": "0.6",
+        "DECISION_TIMEOUT_SECONDS": "10",
+        "DECISION_MAX_RETRIES": "2",
+        "DECISION_CACHE_TTL_SECONDS": "0",
+        "DECISION_FAILURE_MODE": "ask_user",
+        "GUARD_MODE": "write_only",
+        "GUARD_AUDIT_LOG": "logs/audit.jsonl"
+      },
+      "tools": ["*"]
+    }
+  }
+}
