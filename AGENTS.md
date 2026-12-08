@@ -1,11 +1,11 @@
 # AGENTS.md
 
 Instructions for AI agents working in this repository, and for agents that use the
-`decision-guard` MCP server.
+`decisions-guard` MCP server.
 
 ## What this repository is
 
-`decision-guard-mcp` is a Model Context Protocol server that reviews proposed tool calls
+`decisions-guard-mcp` is a Model Context Protocol server that reviews proposed tool calls
 with a small decision model (System One / Decision) instead of a full LLM. It returns one
 of three verdicts:
 
@@ -27,7 +27,7 @@ of three verdicts:
    - `DENY` → do not run the tool. Report `reason` to the user.
 4. Never fabricate a verdict, never cache one across different arguments, and never treat a
    missing verdict as `ALLOW`.
-5. If `source` is `fallback`, the decision API was unreachable. Treat the verdict as
+5. If `source` is `fallback`, the Decisions API was unreachable. Treat the verdict as
    authoritative anyway — it already reflects the configured failure mode.
 
 Guarded by default (`GUARD_MODE=write_only`): `terminal`, `edit`, `create`, `delete`,
@@ -74,6 +74,6 @@ Guarded by default (`GUARD_MODE=write_only`): `terminal`, `edit`, `create`, `del
 - Any new tool alias belongs in `src/tools.ts` with a test in `tests/tools.test.ts`.
 - Never log `DECISION_API_KEY` or request headers. `src/audit.ts` redacts secret-looking keys; keep it
   that way.
-- Failure handling must stay fail-safe: an unreachable decision API must never silently
+- Failure handling must stay fail-safe: an unreachable Decisions API must never silently
   produce `ALLOW` unless `DECISION_FAILURE_MODE=allow` was set explicitly.
 - Do not add a dependency for something the Node standard library already provides.

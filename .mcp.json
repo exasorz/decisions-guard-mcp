@@ -1,9 +1,9 @@
 {
   "mcpServers": {
-    "decision-guard": {
+    "decisions-guard": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "decision-guard-mcp"],
+      "args": ["-y", "decisions-guard-mcp"],
       "env": {
         "DECISION_BASE_URL": "${DECISION_BASE_URL}",
         "DECISION_API_KEY": "${DECISION_API_KEY}",

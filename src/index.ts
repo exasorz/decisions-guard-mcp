@@ -20,7 +20,7 @@ async function main(): Promise<void> {
   const server = createServer({ config });
   const transport = new StdioServerTransport();
   await server.connect(transport);
-  console.error(`decision-guard MCP server running on stdio (model: ${config.model}, api: ${config.apiType})`);
+  console.error(`decisions-guard MCP server running on stdio (model: ${config.model}, api: ${config.apiType})`);
 }
 
 main().catch((error: unknown) => {

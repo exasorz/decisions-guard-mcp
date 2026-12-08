@@ -16,7 +16,7 @@ export function loadDotEnv(path = resolve(process.cwd(), ".env")): void {
   try {
     content = readFileSync(path, "utf8");
   } catch (error) {
-    console.error(`[decision-guard] could not read ${path}: ${String(error)}`);
+    console.error(`[decisions-guard] could not read ${path}: ${String(error)}`);
     return;
   }
 

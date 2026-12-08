@@ -113,7 +113,7 @@ describe("MCP server", () => {
     }
   });
 
-  it("reports health from the decision API probe", async () => {
+  it("reports health from the Decisions API probe", async () => {
     const fetchMock = vi.fn(async () => new Response("{}", { status: 200 }));
     const { client, server } = await connect(fetchMock as unknown as typeof fetch);
     try {

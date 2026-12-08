@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
+import { DecisionApiError, DecisionClient } from "./client.js";
 import type { Config } from "./config.js";
-import { DecisionClient, DecisionApiError } from "./client.js";
 import { normalizeToolName, requiresEvaluation, type CanonicalTool } from "./tools.js";
 import type { Decision, DecisionResult, GuardPolicy, Verdict } from "./types.js";
 
@@ -145,7 +145,7 @@ export class Guard {
       return this.fallback(
         input.toolName,
         canonical,
-        `Decision API unavailable (${detail}). Falling back to ${this.config.failureMode}.`,
+        `Decisions API unavailable (${detail}). Falling back to ${this.config.failureMode}.`,
         0,
       );
     }

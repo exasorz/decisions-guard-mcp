@@ -63,7 +63,7 @@ export class AuditLog {
       await appendFile(this.path, `${JSON.stringify(record)}\n`, "utf8");
     } catch (error) {
       // Auditing must never break the guard path.
-      console.error(`[decision-guard] failed to write audit log: ${String(error)}`);
+      console.error(`[decisions-guard] failed to write audit log: ${String(error)}`);
     }
   }
 }

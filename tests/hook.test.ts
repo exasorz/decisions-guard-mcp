@@ -101,7 +101,7 @@ describe("runHook", () => {
     expect(output.permissionDecisionReason).toContain("not configured");
   });
 
-  it("asks when the decision API is unreachable", async () => {
+  it("asks when the Decisions API is unreachable", async () => {
     const fetchMock = vi.fn(async () => {
       throw new Error("ECONNREFUSED");
     });

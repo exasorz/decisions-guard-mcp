@@ -8,7 +8,7 @@ let dir: string;
 let path: string;
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "decision-guard-env-"));
+  dir = mkdtempSync(join(tmpdir(), "decisions-guard-env-"));
   path = join(dir, ".env");
   delete process.env["DG_TEST_A"];
   delete process.env["DG_TEST_B"];

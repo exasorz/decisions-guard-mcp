@@ -49,10 +49,10 @@ export async function runHook(rawInput: string, deps: HookDeps = {}): Promise<Ho
   try {
     event = rawInput.trim() === "" ? {} : (JSON.parse(rawInput) as HookEvent);
   } catch (error) {
-    console.error(`[decision-guard] could not parse hook input: ${String(error)}`);
+    console.error(`[decisions-guard] could not parse hook input: ${String(error)}`);
     return {
       permissionDecision: "ask",
-      permissionDecisionReason: "Decision Guard could not parse the hook payload; confirm this tool call manually.",
+      permissionDecisionReason: "Decisions Guard could not parse the hook payload; confirm this tool call manually.",
     };
   }
 
@@ -60,7 +60,7 @@ export async function runHook(rawInput: string, deps: HookDeps = {}): Promise<Ho
   if (toolName === undefined) {
     return {
       permissionDecision: "ask",
-      permissionDecisionReason: "Decision Guard received no tool name; confirm this tool call manually.",
+      permissionDecisionReason: "Decisions Guard received no tool name; confirm this tool call manually.",
     };
   }
 
@@ -72,10 +72,10 @@ export async function runHook(rawInput: string, deps: HookDeps = {}): Promise<Ho
     config = deps.config ?? loadConfig(deps.env ?? process.env);
   } catch (error) {
     const detail = error instanceof ConfigError ? error.message : String(error);
-    console.error(`[decision-guard] configuration error: ${detail}`);
+    console.error(`[decisions-guard] configuration error: ${detail}`);
     return {
       permissionDecision: "ask",
-      permissionDecisionReason: `Decision Guard is not configured (${detail}). Confirm this tool call manually.`,
+      permissionDecisionReason: `Decisions Guard is not configured (${detail}). Confirm this tool call manually.`,
     };
   }
 

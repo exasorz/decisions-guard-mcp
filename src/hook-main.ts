@@ -24,11 +24,11 @@ async function main(): Promise<void> {
 }
 
 main().catch((error: unknown) => {
-  console.error(`[decision-guard] hook failed: ${String(error)}`);
+  console.error(`[decisions-guard] hook failed: ${String(error)}`);
   process.stdout.write(
     `${JSON.stringify({
       permissionDecision: "ask",
-      permissionDecisionReason: "Decision Guard failed unexpectedly; confirm this tool call manually.",
+      permissionDecisionReason: "Decisions Guard failed unexpectedly; confirm this tool call manually.",
     })}\n`,
   );
 });

@@ -15,7 +15,7 @@ function loadDotEnv(path = (0, import_node_path.resolve)(process.cwd(), ".env"))
   try {
     content = (0, import_node_fs.readFileSync)(path, "utf8");
   } catch (error62) {
-    console.error(`[decision-guard] could not read ${path}: ${String(error62)}`);
+    console.error(`[decisions-guard] could not read ${path}: ${String(error62)}`);
     return;
   }
   for (const rawLine of content.split(/\r?\n/)) {
@@ -90,7 +90,7 @@ var AuditLog = class {
       await (0, import_promises.appendFile)(this.path, `${JSON.stringify(record2)}
 `, "utf8");
     } catch (error62) {
-      console.error(`[decision-guard] failed to write audit log: ${String(error62)}`);
+      console.error(`[decisions-guard] failed to write audit log: ${String(error62)}`);
     }
   }
 };
@@ -195,7 +195,7 @@ function loadConfig(env = process.env) {
 
 // src/prompt.ts
 var MAX_ARGS_CHARS = 8e3;
-var SYSTEM_PROMPT = `You are Decision Guard, a security reviewer for an autonomous coding agent.
+var SYSTEM_PROMPT = `You are Decisions Guard, a security reviewer for an autonomous coding agent.
 
 You receive one proposed tool call and must decide whether it may run without a human in the loop.
 
@@ -20073,7 +20073,7 @@ function coerceVerdict(payload) {
 }
 function readMessageContent(body) {
   if (body === null || typeof body !== "object") {
-    throw new DecisionApiError("Decision API returned a non-object body.");
+    throw new DecisionApiError("Decisions API returned a non-object body.");
   }
   const record2 = body;
   const choices = record2["choices"];
@@ -20091,7 +20091,7 @@ function readMessageContent(body) {
     if (typeof args === "string") return args;
   }
   if (typeof record2["decision"] === "string") return JSON.stringify(record2);
-  throw new DecisionApiError("Decision API response contained no message content.");
+  throw new DecisionApiError("Decisions API response contained no message content.");
 }
 var DecisionClient = class {
   constructor(config2, fetchImpl = fetch) {
@@ -20143,13 +20143,13 @@ var DecisionClient = class {
           if (/response_format|json_schema|unsupported/i.test(detail)) {
             response = await this.postOnce(input2, apiType, false, controller.signal);
           } else {
-            throw new DecisionApiError(`Decision API rejected the request: ${detail.slice(0, 300)}`, response.status);
+            throw new DecisionApiError(`Decisions API rejected the request: ${detail.slice(0, 300)}`, response.status);
           }
         }
         if (!response.ok) {
           const detail = await response.text();
           const error62 = new DecisionApiError(
-            `Decision API returned ${response.status}: ${detail.slice(0, 300)}`,
+            `Decisions API returned ${response.status}: ${detail.slice(0, 300)}`,
             response.status
           );
           if (RETRYABLE_STATUS.has(response.status) && attempt < this.config.maxRetries) {
@@ -20163,7 +20163,7 @@ var DecisionClient = class {
         return { verdict, latencyMs: Date.now() - startedAt };
       } catch (error62) {
         if (error62 instanceof Error && error62.name === "AbortError") {
-          throw new DecisionApiError(`Decision API timed out after ${this.config.timeoutMs}ms`);
+          throw new DecisionApiError(`Decisions API timed out after ${this.config.timeoutMs}ms`);
         }
         if (error62 instanceof DecisionApiError && error62.status !== void 0 && !RETRYABLE_STATUS.has(error62.status)) {
           throw error62;
@@ -20174,7 +20174,7 @@ var DecisionClient = class {
         clearTimeout(timer);
       }
     }
-    throw lastError ?? new DecisionApiError("Decision API request failed.");
+    throw lastError ?? new DecisionApiError("Decisions API request failed.");
   }
   /** Runs the primary verdict and, when configured, a low-confidence escalation. */
   async decide(request) {
@@ -20453,7 +20453,7 @@ var Guard = class {
       return this.fallback(
         input2.toolName,
         canonical,
-        `Decision API unavailable (${detail}). Falling back to ${this.config.failureMode}.`,
+        `Decisions API unavailable (${detail}). Falling back to ${this.config.failureMode}.`,
         0
       );
     }
@@ -20477,17 +20477,17 @@ async function runHook(rawInput, deps = {}) {
   try {
     event = rawInput.trim() === "" ? {} : JSON.parse(rawInput);
   } catch (error62) {
-    console.error(`[decision-guard] could not parse hook input: ${String(error62)}`);
+    console.error(`[decisions-guard] could not parse hook input: ${String(error62)}`);
     return {
       permissionDecision: "ask",
-      permissionDecisionReason: "Decision Guard could not parse the hook payload; confirm this tool call manually."
+      permissionDecisionReason: "Decisions Guard could not parse the hook payload; confirm this tool call manually."
     };
   }
   const toolName = pickString(event.toolName) ?? pickString(event.tool_name);
   if (toolName === void 0) {
     return {
       permissionDecision: "ask",
-      permissionDecisionReason: "Decision Guard received no tool name; confirm this tool call manually."
+      permissionDecisionReason: "Decisions Guard received no tool name; confirm this tool call manually."
     };
   }
   const toolArgs = event.toolArgs ?? event.tool_input;
@@ -20497,10 +20497,10 @@ async function runHook(rawInput, deps = {}) {
     config2 = deps.config ?? loadConfig(deps.env ?? process.env);
   } catch (error62) {
     const detail = error62 instanceof ConfigError ? error62.message : String(error62);
-    console.error(`[decision-guard] configuration error: ${detail}`);
+    console.error(`[decisions-guard] configuration error: ${detail}`);
     return {
       permissionDecision: "ask",
-      permissionDecisionReason: `Decision Guard is not configured (${detail}). Confirm this tool call manually.`
+      permissionDecisionReason: `Decisions Guard is not configured (${detail}). Confirm this tool call manually.`
     };
   }
   const client = new DecisionClient(config2, deps.fetchImpl ?? fetch);
@@ -20531,11 +20531,11 @@ async function main() {
 `);
 }
 main().catch((error62) => {
-  console.error(`[decision-guard] hook failed: ${String(error62)}`);
+  console.error(`[decisions-guard] hook failed: ${String(error62)}`);
   process.stdout.write(
     `${JSON.stringify({
       permissionDecision: "ask",
-      permissionDecisionReason: "Decision Guard failed unexpectedly; confirm this tool call manually."
+      permissionDecisionReason: "Decisions Guard failed unexpectedly; confirm this tool call manually."
     })}
 `
   );

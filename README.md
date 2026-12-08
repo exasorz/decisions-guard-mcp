@@ -1,4 +1,4 @@
-# decision-guard-mcp
+# decisions-guard-mcp
 
 VS Code の権限チェックを「全許可」にしたうえで、代わりに **意思決定モデル（System One / Decision）** に
 ツール実行の可否を判定させるための MCP サーバーです。
@@ -53,10 +53,10 @@ DECISION_API_TYPE=systemone
 ```json
 {
   "mcpServers": {
-    "decision-guard": {
+    "decisions-guard": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "decision-guard-mcp"],
+      "args": ["-y", "decisions-guard-mcp"],
       "env": {
         "DECISION_BASE_URL": "${DECISION_BASE_URL}",
         "DECISION_API_KEY": "${DECISION_API_KEY}",
@@ -82,10 +82,10 @@ DECISION_API_TYPE=systemone
 ```json
 {
   "mcpServers": {
-    "decision-guard": {
+    "decisions-guard": {
       "type": "stdio",
       "command": "node",
-      "args": ["/path/to/decision-guard-mcp/dist/index.cjs"],
+      "args": ["/path/to/decisions-guard-mcp/dist/index.cjs"],
       "env": {
         "DECISION_BASE_URL": "${DECISION_BASE_URL}",
         "DECISION_API_KEY": "${DECISION_API_KEY}",
@@ -221,7 +221,7 @@ MCP ツールはエージェントの善意に依存します。強制力を持�
 `preToolUse` フックを有効化します。**既定では無効**です。
 
 1. `npm run build` で `dist/hook.cjs` を生成します。
-2. `.github/hooks/decision-guard.json.example` を `.github/hooks/decision-guard.json` にリネームします。
+2. `.github/hooks/decisions-guard.json.example` を `.github/hooks/decisions-guard.json` にリネームします。
 3. フックは起動時にカレントディレクトリの `.env` を読み込みます（実環境変数が優先）。リポジトリルートに `.env` を置いてください。
 4. 信頼済みワークスペースで新しいセッションを開始し、`run_in_terminal` などが判定されることを確認します。
 
@@ -260,11 +260,11 @@ MCP ツールはエージェントの善意に依存します。強制力を持�
 
 ```mermaid
 flowchart LR
-  A[VS Code Copilot<br/>Allow all] -->|MCP tool call| B[decision-guard<br/>stdio MCP server]
+  A[VS Code Copilot<br/>Allow all] -->|MCP tool call| B[decisions-guard<br/>stdio MCP server]
   A -.->|optional preToolUse hook| C[dist/hook.cjs]
   B --> D[Guard]
   C --> D
-  D -->|POST /systemone| E[Decision API]
+  D -->|POST /systemone| E[Decisions API]
   D -->|POST /decisions<br/>低確信時のみ| E
   D --> F[logs/audit.jsonl]
 ```
@@ -289,7 +289,7 @@ npm run build       # dist/index.cjs, dist/hook.cjs
 | 常に `source: "fallback"` になる   | `health_check` を実行し、`DECISION_BASE_URL` と `/models` の到達性を確認してください           |
 | 判定が `ASK_USER` ばかりになる        | `DECISION_ESCALATION=on` と `DECISION_ESCALATE_CONFIDENCE` を調整してください |
 | 読み取り系まで判定されて遅い              | `GUARD_MODE=write_only`（既定）になっているか確認してください                      |
-| フックが動かない                    | `.github/hooks/decision-guard.json` にリネームしたか、`dist/hook.cjs` をビルドしたか確認してください |
+| フックが動かない                    | `.github/hooks/decisions-guard.json` にリネームしたか、`dist/hook.cjs` をビルドしたか確認してください |
 
 ## 制約
 

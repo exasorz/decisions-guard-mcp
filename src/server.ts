@@ -6,10 +6,10 @@ import type { Config } from "./config.js";
 import { Guard } from "./policy.js";
 import { decisionResultSchema, guardPolicySchema, healthStatusSchema, type DecisionResult } from "./types.js";
 
-export const SERVER_NAME = "decision-guard";
+export const SERVER_NAME = "decisions-guard";
 export const SERVER_VERSION = "0.1.0";
 
-const SERVER_INSTRUCTIONS = `Decision Guard reviews proposed tool calls with a small decision model instead of a full LLM.
+const SERVER_INSTRUCTIONS = `Decisions Guard reviews proposed tool calls with a small decision model instead of a full LLM.
 
 Workflow for every mutating action (terminal commands, file edits, file creation, deletion, web fetches):
 1. Call evaluate_tool_call with the exact tool name and arguments you are about to use.
@@ -123,8 +123,8 @@ export function createServer(deps: ServerDeps): McpServer {
   server.registerTool(
     "health_check",
     {
-      title: "Check decision API health",
-      description: "Verify that the decision API is reachable and that DECISION_BASE_URL / DECISION_API_KEY are configured.",
+      title: "Check Decisions API health",
+      description: "Verify that the Decisions API is reachable and that DECISION_BASE_URL / DECISION_API_KEY are configured.",
       inputSchema: {},
       outputSchema: healthStatusSchema.shape,
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },

@@ -28718,7 +28718,7 @@ function loadDotEnv(path = (0, import_node_path.resolve)(process.cwd(), ".env"))
   try {
     content = (0, import_node_fs.readFileSync)(path, "utf8");
   } catch (error62) {
-    console.error(`[decision-guard] could not read ${path}: ${String(error62)}`);
+    console.error(`[decisions-guard] could not read ${path}: ${String(error62)}`);
     return;
   }
   for (const rawLine of content.split(/\r?\n/)) {
@@ -36837,14 +36837,14 @@ var AuditLog = class {
       await (0, import_promises.appendFile)(this.path, `${JSON.stringify(record2)}
 `, "utf8");
     } catch (error62) {
-      console.error(`[decision-guard] failed to write audit log: ${String(error62)}`);
+      console.error(`[decisions-guard] failed to write audit log: ${String(error62)}`);
     }
   }
 };
 
 // src/prompt.ts
 var MAX_ARGS_CHARS = 8e3;
-var SYSTEM_PROMPT = `You are Decision Guard, a security reviewer for an autonomous coding agent.
+var SYSTEM_PROMPT = `You are Decisions Guard, a security reviewer for an autonomous coding agent.
 
 You receive one proposed tool call and must decide whether it may run without a human in the loop.
 
@@ -37005,7 +37005,7 @@ function coerceVerdict(payload) {
 }
 function readMessageContent(body) {
   if (body === null || typeof body !== "object") {
-    throw new DecisionApiError("Decision API returned a non-object body.");
+    throw new DecisionApiError("Decisions API returned a non-object body.");
   }
   const record2 = body;
   const choices = record2["choices"];
@@ -37023,7 +37023,7 @@ function readMessageContent(body) {
     if (typeof args === "string") return args;
   }
   if (typeof record2["decision"] === "string") return JSON.stringify(record2);
-  throw new DecisionApiError("Decision API response contained no message content.");
+  throw new DecisionApiError("Decisions API response contained no message content.");
 }
 var DecisionClient = class {
   constructor(config2, fetchImpl = fetch) {
@@ -37075,13 +37075,13 @@ var DecisionClient = class {
           if (/response_format|json_schema|unsupported/i.test(detail)) {
             response = await this.postOnce(input2, apiType, false, controller.signal);
           } else {
-            throw new DecisionApiError(`Decision API rejected the request: ${detail.slice(0, 300)}`, response.status);
+            throw new DecisionApiError(`Decisions API rejected the request: ${detail.slice(0, 300)}`, response.status);
           }
         }
         if (!response.ok) {
           const detail = await response.text();
           const error62 = new DecisionApiError(
-            `Decision API returned ${response.status}: ${detail.slice(0, 300)}`,
+            `Decisions API returned ${response.status}: ${detail.slice(0, 300)}`,
             response.status
           );
           if (RETRYABLE_STATUS.has(response.status) && attempt < this.config.maxRetries) {
@@ -37095,7 +37095,7 @@ var DecisionClient = class {
         return { verdict, latencyMs: Date.now() - startedAt };
       } catch (error62) {
         if (error62 instanceof Error && error62.name === "AbortError") {
-          throw new DecisionApiError(`Decision API timed out after ${this.config.timeoutMs}ms`);
+          throw new DecisionApiError(`Decisions API timed out after ${this.config.timeoutMs}ms`);
         }
         if (error62 instanceof DecisionApiError && error62.status !== void 0 && !RETRYABLE_STATUS.has(error62.status)) {
           throw error62;
@@ -37106,7 +37106,7 @@ var DecisionClient = class {
         clearTimeout(timer);
       }
     }
-    throw lastError ?? new DecisionApiError("Decision API request failed.");
+    throw lastError ?? new DecisionApiError("Decisions API request failed.");
   }
   /** Runs the primary verdict and, when configured, a low-confidence escalation. */
   async decide(request) {
@@ -37385,7 +37385,7 @@ var Guard = class {
       return this.fallback(
         input2.toolName,
         canonical,
-        `Decision API unavailable (${detail}). Falling back to ${this.config.failureMode}.`,
+        `Decisions API unavailable (${detail}). Falling back to ${this.config.failureMode}.`,
         0
       );
     }
@@ -37396,9 +37396,9 @@ var Guard = class {
 };
 
 // src/server.ts
-var SERVER_NAME = "decision-guard";
+var SERVER_NAME = "decisions-guard";
 var SERVER_VERSION = "0.1.0";
-var SERVER_INSTRUCTIONS = `Decision Guard reviews proposed tool calls with a small decision model instead of a full LLM.
+var SERVER_INSTRUCTIONS = `Decisions Guard reviews proposed tool calls with a small decision model instead of a full LLM.
 
 Workflow for every mutating action (terminal commands, file edits, file creation, deletion, web fetches):
 1. Call evaluate_tool_call with the exact tool name and arguments you are about to use.
@@ -37486,8 +37486,8 @@ function createServer(deps) {
   server.registerTool(
     "health_check",
     {
-      title: "Check decision API health",
-      description: "Verify that the decision API is reachable and that DECISION_BASE_URL / DECISION_API_KEY are configured.",
+      title: "Check Decisions API health",
+      description: "Verify that the Decisions API is reachable and that DECISION_BASE_URL / DECISION_API_KEY are configured.",
       inputSchema: {},
       outputSchema: healthStatusSchema.shape,
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true }
@@ -37528,7 +37528,7 @@ async function main() {
   const server = createServer({ config: config2 });
   const transport = new StdioServerTransport();
   await server.connect(transport);
-  console.error(`decision-guard MCP server running on stdio (model: ${config2.model}, api: ${config2.apiType})`);
+  console.error(`decisions-guard MCP server running on stdio (model: ${config2.model}, api: ${config2.apiType})`);
 }
 main().catch((error62) => {
   console.error("Fatal error:", error62);

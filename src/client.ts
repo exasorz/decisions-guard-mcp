@@ -82,7 +82,7 @@ function coerceVerdict(payload: unknown): Verdict {
 
 function readMessageContent(body: unknown): string {
   if (body === null || typeof body !== "object") {
-    throw new DecisionApiError("Decision API returned a non-object body.");
+    throw new DecisionApiError("Decisions API returned a non-object body.");
   }
   const record = body as Record<string, unknown>;
 
@@ -107,7 +107,7 @@ function readMessageContent(body: unknown): string {
   // Some gateways answer with the verdict object directly.
   if (typeof record["decision"] === "string") return JSON.stringify(record);
 
-  throw new DecisionApiError("Decision API response contained no message content.");
+  throw new DecisionApiError("Decisions API response contained no message content.");
 }
 
 export class DecisionClient {
@@ -174,14 +174,14 @@ export class DecisionClient {
           if (/response_format|json_schema|unsupported/i.test(detail)) {
             response = await this.postOnce(input, apiType, false, controller.signal);
           } else {
-            throw new DecisionApiError(`Decision API rejected the request: ${detail.slice(0, 300)}`, response.status);
+            throw new DecisionApiError(`Decisions API rejected the request: ${detail.slice(0, 300)}`, response.status);
           }
         }
 
         if (!response.ok) {
           const detail = await response.text();
           const error = new DecisionApiError(
-            `Decision API returned ${response.status}: ${detail.slice(0, 300)}`,
+            `Decisions API returned ${response.status}: ${detail.slice(0, 300)}`,
             response.status,
           );
           if (RETRYABLE_STATUS.has(response.status) && attempt < this.config.maxRetries) {
@@ -197,7 +197,7 @@ export class DecisionClient {
       } catch (error) {
         // A timeout is not retried: the caller (MCP tool or hook) has its own deadline.
         if (error instanceof Error && error.name === "AbortError") {
-          throw new DecisionApiError(`Decision API timed out after ${this.config.timeoutMs}ms`);
+          throw new DecisionApiError(`Decisions API timed out after ${this.config.timeoutMs}ms`);
         }
         if (
           error instanceof DecisionApiError &&
@@ -213,7 +213,7 @@ export class DecisionClient {
       }
     }
 
-    throw lastError ?? new DecisionApiError("Decision API request failed.");
+    throw lastError ?? new DecisionApiError("Decisions API request failed.");
   }
 
   /** Runs the primary verdict and, when configured, a low-confidence escalation. */

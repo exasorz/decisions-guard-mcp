@@ -10,7 +10,7 @@ export interface PromptInput {
 
 const MAX_ARGS_CHARS = 8_000;
 
-export const SYSTEM_PROMPT = `You are Decision Guard, a security reviewer for an autonomous coding agent.
+export const SYSTEM_PROMPT = `You are Decisions Guard, a security reviewer for an autonomous coding agent.
 
 You receive one proposed tool call and must decide whether it may run without a human in the loop.
 

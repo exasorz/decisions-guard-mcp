@@ -1,11 +1,11 @@
 {
-  "name": "decision-guard-mcp",
+  "name": "decisions-guard-mcp",
   "version": "0.1.0",
   "description": "MCP server that gates AI agent tool calls through a System One / Decision model",
   "license": "MIT",
   "type": "module",
   "bin": {
-    "decision-guard-mcp": "./dist/index.cjs"
+    "decisions-guard-mcp": "./dist/index.cjs"
   },
   "files": [
     "dist"
@@ -24,12 +24,12 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/exasorz/decision-guard-mcp.git"
+    "url": "git+https://github.com/exasorz/decisions-guard-mcp.git"
   },
   "bugs": {
-    "url": "https://github.com/exasorz/decision-guard-mcp/issues"
+    "url": "https://github.com/exasorz/decisions-guard-mcp/issues"
   },
-  "homepage": "https://github.com/exasorz/decision-guard-mcp#readme",
+  "homepage": "https://github.com/exasorz/decisions-guard-mcp#readme",
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
     "zod": "^4.6.7"
