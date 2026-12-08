@@ -1,11 +1,11 @@
-export type DecisionApiType = "system-one" | "decision";
+export type DecisionApiType = "systemone" | "decisions";
 export type FailureMode = "ask_user" | "deny" | "allow";
 export type GuardMode = "write_only" | "all";
 
 /** Path appended to DECISION_BASE_URL for each API type. */
 export const API_PATHS: Record<DecisionApiType, string> = {
-  "system-one": "systemone",
-  decision: "decisions",
+  systemone: "systemone",
+  decisions: "decisions",
 };
 
 export interface Config {
@@ -32,7 +32,12 @@ export class ConfigError extends Error {
   }
 }
 
-const API_TYPES: readonly DecisionApiType[] = ["system-one", "decision"];
+const API_TYPES: readonly DecisionApiType[] = ["systemone", "decisions"];
+/** Legacy values accepted so existing .env files keep working; normalized to the canonical name. */
+const API_TYPE_ALIASES: Record<string, DecisionApiType> = {
+  "system-one": "systemone",
+  decision: "decisions",
+};
 const FAILURE_MODES: readonly FailureMode[] = ["ask_user", "deny", "allow"];
 const GUARD_MODES: readonly GuardMode[] = ["write_only", "all"];
 
@@ -82,6 +87,19 @@ function readBoolean(env: NodeJS.ProcessEnv, name: string, fallback: boolean): b
   throw new ConfigError(`${name} must be a boolean (on/off), got ${JSON.stringify(raw)}`);
 }
 
+function readApiType(env: NodeJS.ProcessEnv): DecisionApiType {
+  const raw = readString(env, "DECISION_API_TYPE")?.toLowerCase();
+  if (raw === undefined) return "systemone";
+  const canonical = API_TYPE_ALIASES[raw] ?? raw;
+  const match = API_TYPES.find((candidate) => candidate === canonical);
+  if (match === undefined) {
+    throw new ConfigError(
+      `DECISION_API_TYPE must be one of ${API_TYPES.join(", ")}, got ${JSON.stringify(raw)}`,
+    );
+  }
+  return match;
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const baseUrl = readRequired(env, "DECISION_BASE_URL", "for example http://127.0.0.1:4000/v1");
 
@@ -98,7 +116,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   return {
     baseUrl: baseUrl.replace(/\/+$/, ""),
     apiKey: readRequired(env, "DECISION_API_KEY", "the gateway API key"),
-    apiType: readEnum(env, "DECISION_API_TYPE", API_TYPES, "system-one"),
+    apiType: readApiType(env),
     model: readRequired(env, "DECISION_MODEL", "the model name the gateway should route to"),
     escalation: readBoolean(env, "DECISION_ESCALATION", false),
     escalateConfidence: readNumber(env, "DECISION_ESCALATE_CONFIDENCE", 0.6, 0, 1),

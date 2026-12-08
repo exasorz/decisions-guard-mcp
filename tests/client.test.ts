@@ -77,7 +77,7 @@ describe("DecisionClient.decide", () => {
   it("sends DECISION_MODEL as the model name and DECISION_API_TYPE as the endpoint", async () => {
     const fetchMock = vi.fn(async () => chatResponse(allowVerdict));
     const client = new DecisionClient(
-      config({ DECISION_MODEL: "guard-small", DECISION_API_TYPE: "decision" }),
+      config({ DECISION_MODEL: "guard-small", DECISION_API_TYPE: "decisions" }),
       fetchMock as unknown as typeof fetch,
     );
 
@@ -93,7 +93,7 @@ describe("DecisionClient.decide", () => {
     const fetchMock = vi.fn(async () => chatResponse(allowVerdict));
     const client = new DecisionClient(config(), fetchMock as unknown as typeof fetch);
 
-    await client.decide({ input, apiType: "decision" });
+    await client.decide({ input, apiType: "decisions" });
 
     const [url] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("http://guard.test/v1/decisions");

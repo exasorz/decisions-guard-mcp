@@ -11,7 +11,7 @@ describe("loadConfig", () => {
   it("applies defaults", () => {
     const config = loadConfig({ ...base });
     expect(config.baseUrl).toBe("http://127.0.0.1:4000/v1");
-    expect(config.apiType).toBe("system-one");
+    expect(config.apiType).toBe("systemone");
     expect(config.model).toBe("system-one");
     expect(config.escalation).toBe(false);
     expect(config.timeoutMs).toBe(10_000);
@@ -46,14 +46,19 @@ describe("loadConfig", () => {
     const config = loadConfig({
       ...base,
       DECISION_ESCALATION: "on",
-      DECISION_API_TYPE: "decision",
+      DECISION_API_TYPE: "decisions",
       DECISION_FAILURE_MODE: "deny",
       GUARD_MODE: "all",
     });
     expect(config.escalation).toBe(true);
-    expect(config.apiType).toBe("decision");
+    expect(config.apiType).toBe("decisions");
     expect(config.failureMode).toBe("deny");
     expect(config.guardMode).toBe("all");
+  });
+
+  it("normalizes legacy DECISION_API_TYPE values", () => {
+    expect(loadConfig({ ...base, DECISION_API_TYPE: "system-one" }).apiType).toBe("systemone");
+    expect(loadConfig({ ...base, DECISION_API_TYPE: "decision" }).apiType).toBe("decisions");
   });
 
   it("keeps DECISION_MODEL as an arbitrary model name", () => {
@@ -72,7 +77,7 @@ describe("loadConfig", () => {
   });
 
   it("maps each API type to its gateway path", () => {
-    expect(API_PATHS["system-one"]).toBe("systemone");
-    expect(API_PATHS["decision"]).toBe("decisions");
+    expect(API_PATHS["systemone"]).toBe("systemone");
+    expect(API_PATHS["decisions"]).toBe("decisions");
   });
 });

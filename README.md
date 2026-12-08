@@ -34,7 +34,7 @@ npm run build
 DECISION_BASE_URL=https://api.typesafe.ai/v1/
 DECISION_API_KEY=sk-your-api-key
 DECISION_MODEL=jev-latest
-DECISION_API_TYPE=system-one
+DECISION_API_TYPE=systemone
 ```
 
 `DECISION_MODEL` は判定 API に渡すモデル名です。System One には `jev-latest` を指定します。
@@ -85,7 +85,7 @@ DECISION_API_TYPE=system-one
     "decision-guard": {
       "type": "stdio",
       "command": "node",
-      "args": ["C:/Develop/decision-guard-mcp/dist/index.cjs"],
+      "args": ["/path/to/decision-guard-mcp/dist/index.cjs"],
       "env": {
         "DECISION_BASE_URL": "${DECISION_BASE_URL}",
         "DECISION_API_KEY": "${DECISION_API_KEY}",
@@ -158,7 +158,7 @@ DECISION_API_TYPE=system-one
   "categories": ["git-history", "destructive"],
   "tool": "terminal",
   "raw_tool_name": "run_in_terminal",
-  "model": "typesafe-ai/jev",
+  "model": "jev-latest",
   "source": "model",
   "latency_ms": 143,
   "escalated": false
@@ -185,7 +185,8 @@ DECISION_API_TYPE=system-one
 | 判定 JSON | `decision` / `reason` / `confidence` / `risk` / `categories`             |
 
 `model` には `DECISION_MODEL` の値がそのまま入ります。どちらのエンドポイントを既定で使うかは
-`DECISION_API_TYPE` で選びます（`system-one` → `/systemone`、`decision` → `/decisions`）。
+`DECISION_API_TYPE` で選びます（`systemone` → `/systemone`、`decisions` → `/decisions`）。
+旧値の `system-one` / `decision` も受け付けますが、それぞれ `systemone` / `decisions` に正規化されます。
 
 `response_format` に `json_schema` を指定しますが、ゲートウェイが 400/422 で拒否した場合は
 自動的に外して再送します。応答がコードフェンスや前置きを含む場合も、最初の JSON オブジェクトを抽出します。
@@ -199,7 +200,7 @@ DECISION_API_TYPE=system-one
 | `DECISION_BASE_URL` | `.env` | （必須）         | 判定 API のベース URL。末尾の `/` は除去されます       |
 | `DECISION_API_KEY`  | `.env` | （必須）         | Bearer トークン                           |
 | `DECISION_MODEL`    | `.env` | （必須）         | リクエストの `model` フィールドに送るモデル名。System One は `typesafe-ai/jev` |
-| `DECISION_API_TYPE` | `.env` | `system-one` | 既定で使うエンドポイント（`system-one` / `decision`） |
+| `DECISION_API_TYPE` | `.env` | `systemone` | 既定で使うエンドポイント（`systemone` / `decisions`） |
 
 以下は `.mcp.json` に直書きする任意設定です。
 

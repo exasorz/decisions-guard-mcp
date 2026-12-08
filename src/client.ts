@@ -224,10 +224,10 @@ export class DecisionClient {
 
     if (
       this.config.escalation &&
-      primaryType === "system-one" &&
+      primaryType === "systemone" &&
       primary.verdict.confidence < this.config.escalateConfidence
     ) {
-      const escalated = await this.request(input, "decision");
+      const escalated = await this.request(input, "decisions");
       return {
         verdict: escalated.verdict,
         model: this.config.model,

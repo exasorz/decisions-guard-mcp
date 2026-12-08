@@ -97,8 +97,8 @@ var AuditLog = class {
 
 // src/config.ts
 var API_PATHS = {
-  "system-one": "systemone",
-  decision: "decisions"
+  systemone: "systemone",
+  decisions: "decisions"
 };
 var ConfigError = class extends Error {
   constructor(message) {
@@ -106,7 +106,11 @@ var ConfigError = class extends Error {
     this.name = "ConfigError";
   }
 };
-var API_TYPES = ["system-one", "decision"];
+var API_TYPES = ["systemone", "decisions"];
+var API_TYPE_ALIASES = {
+  "system-one": "systemone",
+  decision: "decisions"
+};
 var FAILURE_MODES = ["ask_user", "deny", "allow"];
 var GUARD_MODES = ["write_only", "all"];
 function readString(env, name) {
@@ -150,6 +154,18 @@ function readBoolean(env, name, fallback) {
   if (["0", "false", "no", "off"].includes(raw)) return false;
   throw new ConfigError(`${name} must be a boolean (on/off), got ${JSON.stringify(raw)}`);
 }
+function readApiType(env) {
+  const raw = readString(env, "DECISION_API_TYPE")?.toLowerCase();
+  if (raw === void 0) return "systemone";
+  const canonical = API_TYPE_ALIASES[raw] ?? raw;
+  const match = API_TYPES.find((candidate) => candidate === canonical);
+  if (match === void 0) {
+    throw new ConfigError(
+      `DECISION_API_TYPE must be one of ${API_TYPES.join(", ")}, got ${JSON.stringify(raw)}`
+    );
+  }
+  return match;
+}
 function loadConfig(env = process.env) {
   const baseUrl = readRequired(env, "DECISION_BASE_URL", "for example http://127.0.0.1:4000/v1");
   let parsed;
@@ -164,7 +180,7 @@ function loadConfig(env = process.env) {
   return {
     baseUrl: baseUrl.replace(/\/+$/, ""),
     apiKey: readRequired(env, "DECISION_API_KEY", "the gateway API key"),
-    apiType: readEnum(env, "DECISION_API_TYPE", API_TYPES, "system-one"),
+    apiType: readApiType(env),
     model: readRequired(env, "DECISION_MODEL", "the model name the gateway should route to"),
     escalation: readBoolean(env, "DECISION_ESCALATION", false),
     escalateConfidence: readNumber(env, "DECISION_ESCALATE_CONFIDENCE", 0.6, 0, 1),
@@ -20165,8 +20181,8 @@ var DecisionClient = class {
     const input2 = request.input;
     const primaryType = request.apiType ?? this.config.apiType;
     const primary = await this.request(input2, primaryType);
-    if (this.config.escalation && primaryType === "system-one" && primary.verdict.confidence < this.config.escalateConfidence) {
-      const escalated = await this.request(input2, "decision");
+    if (this.config.escalation && primaryType === "systemone" && primary.verdict.confidence < this.config.escalateConfidence) {
+      const escalated = await this.request(input2, "decisions");
       return {
         verdict: escalated.verdict,
         model: this.config.model,
